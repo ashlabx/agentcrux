@@ -23,7 +23,7 @@ class InMemoryMemoryProvider(SqliteMemoryProvider):
         self._db = sqlite3.connect(":memory:", check_same_thread=False, isolation_level=None)
         self._lock = threading.Lock()
         create(self._db, SCHEMA)
-        self._use_embedding(embedding, observability)
+        self._make_index(embedding, observability)
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:

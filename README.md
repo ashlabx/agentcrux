@@ -64,10 +64,11 @@ Use only the parts you need. Each one works on its own.
 | [**Conversations**](python/README.md#saving-conversations) | Saved chats that can be continued later |
 | [**Long chats**](python/README.md#long-conversations) | Older messages are dropped or summarized to stay within a size |
 | [**Memory**](python/README.md#remembering-across-conversations) | Facts kept from one chat to the next, found by word or by meaning |
+| [**Your documents**](python/README.md#searching-your-documents) | Search PDF, Word, Excel, PowerPoint, web pages, scans and more, and see where each answer came from |
 | [**Embeddings**](python/README.md#comparing-texts-by-meaning) | Comparing texts by meaning |
 | [**Observability and metrics**](python/README.md#quickstart) | Logs, timings, tokens and cost, as JSON lines or through OpenTelemetry |
 
-Chats and memories are stored in SQLite files on your computer. What you send to a vendor's model
+Chats, memories and the text of your documents are stored in SQLite files on your computer. What you send to a vendor's model
 goes to that vendor.
 
 **Tested for real:** Claude, and local models in Ollama. OpenAI, Gemini and Bedrock have so far
