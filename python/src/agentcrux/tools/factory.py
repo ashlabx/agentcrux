@@ -7,6 +7,7 @@ from ..errors import ConfigError, MissingDependencyError, UnknownProviderError
 from .base import ToolProvider
 
 _PROVIDERS = {
+    "a2a": "A2AToolProvider",
     "local": "LocalToolProvider",
     "mcp": "McpToolProvider",
     "mock": "MockToolProvider",

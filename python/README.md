@@ -67,7 +67,7 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | --- | --- |
 | `observability`: events and timed spans | `noop` (default), `stdlib`, `otel` |
 | `llm`: chat, tools, streaming, structured output | `anthropic`, `openai`, `gemini`, `bedrock`, `fallback`, `mock` |
-| `tools`: running functions and other agents for a model | `local`, `mcp`, `mock` |
+| `tools`: running functions and other agents for a model | `local`, `mcp`, `a2a`, `mock` |
 | `conversations`: chats that can be continued later | `sqlite` (default), `in_memory` |
 | `context`: keeping long chats within a size | `drop` (default), `summarize` |
 | `memory`: facts kept across chats | `sqlite` (default), `in_memory` |
@@ -242,6 +242,38 @@ print(run.text, run.cost)  # the cost of all agents together
 Every agent makes its own model calls, so a team costs more than one agent. Start with one, and
 split the work when it has too many tools or its tasks don't depend on each other.
 
+### Agents on other computers
+
+A2A is an [open protocol](https://a2a-protocol.org) that lets agents work together even if they were
+built by different teams, with different tools:
+
+```python
+from agentcrux.tools.a2a_provider import A2AToolProvider  # pip install 'agentcrux[a2a]'
+
+travel = A2AToolProvider(
+    "https://agents.example.com/travel",
+    headers={"Authorization": f"Bearer {token}"},
+)
+run = run_tools(llm, "Plan a trip to Oslo", [travel, get_weather], approve=approve)
+```
+
+The agent becomes one tool, named and described as the agent describes itself.
+
+- **Approval:** each task needs it, as what you send leaves your computer. Use `trusted=True` for
+  an agent that may be given tasks freely.
+- **Trust:** the agent's description and answers are written by others and read by your model. They
+  can be wrong, or try to give it instructions.
+- **Signing in:** get a key or token from whoever runs the agent, and pass it in `headers`. It is
+  sent only to the address you gave, and redirects aren't followed. If the agent wants its tasks sent
+  elsewhere, you get an error that names the address, and can add it to `also_allow`.
+- **Questions:** if the agent asks something back, your model can answer it, and the task goes on.
+- **Long tasks:** the agent is asked how it is going until it is done. After 10 minutes, set with
+  `timeout`, it is told to stop.
+- **Interruptions:** short ones are waited out. A task is never sent twice, as the agent may have
+  acted on it already.
+- **Text only:** files in an answer are mentioned to the model, but not shown.
+- **Not supported:** gRPC, and letting others call your agents.
+
 ### Tools from MCP servers
 
 ```python
@@ -270,6 +302,7 @@ For a server that is already running, use `url=` and `headers=` instead of `comm
 
 Examples: [`quickstart.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/quickstart.py), [`mcp_tools.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/mcp_tools.py), [`chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/chat.py), [`tool_use.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/tool_use.py),
 [`team.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/team.py),
+[`remote_agent.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/remote_agent.py),
 [`fallback.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/fallback.py).
 
 ## Saving conversations

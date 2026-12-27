@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-keywords = ["agents", "ai", "llm", "mcp", "observability", "opentelemetry", "tools"]
+keywords = ["a2a", "agents", "ai", "llm", "mcp", "observability", "opentelemetry", "tools"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
@@ -31,6 +31,7 @@ Repository = "https://github.com/ashlabx/agentcrux"
 Issues = "https://github.com/ashlabx/agentcrux/issues"
 
 [project.optional-dependencies]
+a2a = ["a2a-sdk>=1.4", "httpx>=0.28"]
 anthropic = ["anthropic>=2.22"]
 bedrock = ["boto3>=1.45"]
 documents = ["openpyxl>=3.1", "pypdfium2>=5", "striprtf>=0.0.29"]
@@ -41,7 +42,13 @@ otel = [
     "opentelemetry-sdk>=1.46",
     "opentelemetry-exporter-otlp-proto-http>=1.46",
 ]
-dev = ["agentcrux[anthropic,bedrock,documents,gemini,mcp,openai,otel]", "coverage>=7.10", "pytest>=8"]
+dev = [
+    "agentcrux[a2a,anthropic,bedrock,documents,gemini,mcp,openai,otel]",
+    "a2a-sdk[http-server]",
+    "coverage>=7.10",
+    "pytest>=8",
+    "uvicorn>=0.30",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agentcrux"]

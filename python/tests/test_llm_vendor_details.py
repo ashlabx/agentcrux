@@ -137,7 +137,7 @@ def test_vendor_sdks_are_optional(provider, module):
 
 
 def test_importing_agentcrux_loads_no_vendor_sdk():
-    vendors = "{'anthropic', 'openai', 'boto3', 'google.genai', 'mcp'}"
+    vendors = "{'a2a', 'anthropic', 'openai', 'boto3', 'google.genai', 'mcp'}"
     code = f"import sys, agentcrux; print({vendors} & set(sys.modules))"
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
@@ -145,7 +145,9 @@ def test_importing_agentcrux_loads_no_vendor_sdk():
     assert result.stdout.strip() == "set()"
 
 
-@pytest.mark.parametrize("name", ["chat", "mcp_tools", "quickstart", "telemetry", "tool_use"])
+@pytest.mark.parametrize(
+    "name", ["chat", "mcp_tools", "quickstart", "telemetry", "tool_use", "team"]
+)
 def test_offline_examples_run(name):
     example = Path(__file__).parent.parent / "examples" / f"{name}.py"
     result = subprocess.run(

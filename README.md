@@ -61,7 +61,7 @@ Use only the parts you need. Each one works on its own.
 | --- | --- |
 | [**Models**](python/README.md#talking-to-a-model) | Claude, OpenAI, Gemini, Amazon Bedrock and [local models](python/README.md#local-models), with streaming, structured output and fallbacks |
 | [**Tools**](python/README.md#giving-a-model-tools) | Python functions and MCP servers, with approval for the risky ones |
-| [**Teams**](python/README.md#agents-that-help-each-other) | Agents that give work to other agents, with one place for approval and costs |
+| [**Teams**](python/README.md#agents-that-help-each-other) | Agents that give work to other agents, in your program or [on other computers](python/README.md#agents-on-other-computers) through A2A |
 | [**Conversations**](python/README.md#saving-conversations) | Saved chats that can be continued later |
 | [**Long chats**](python/README.md#long-conversations) | Older messages are dropped or summarized to stay within a size |
 | [**Memory**](python/README.md#remembering-across-conversations) | Facts kept from one chat to the next, found by word or by meaning |

@@ -54,7 +54,7 @@ class ToolBlocked(AgentCruxError):
 
 
 class ToolConnectionError(AgentCruxError):
-    """An MCP server couldn't be reached, or the connection to it was lost."""
+    """An MCP server or a remote agent couldn't be reached, or the connection was lost."""
 
 
 class ToolRoundLimitError(AgentCruxError):
