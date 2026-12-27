@@ -380,3 +380,60 @@ def test_the_example_runs(tmp_path, folder):
     result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert "docs/refunds.md, Refunds" in result.stdout
+
+
+BOLD = "<w:b/>"
+TITLE = '<w:pStyle w:val="T"/>'
+STYLES = """
+<w:style w:styleId="T"><w:name w:val="Title"/></w:style>
+<w:style w:styleId="Own"><w:name w:val="Chapter"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+<w:style w:styleId="Sub"><w:name w:val="Mine"/><w:basedOn w:val="Mid"/></w:style>
+<w:style w:styleId="Mid"><w:name w:val="Mid"/><w:basedOn w:val="H2"/></w:style>
+<w:style w:styleId="H2"><w:name w:val="heading 2"/></w:style>
+<w:style w:styleId="Loop"><w:name w:val="Loop"/><w:basedOn w:val="Loop"/></w:style>
+"""
+
+
+def outline(*paragraphs):
+    found = read_document("a.docx", documents.word(*paragraphs, styles=STYLES)).sections
+    return [(section.place, section.text) for section in found]
+
+
+def test_bold_lines_are_headings_if_word_has_no_others():
+    assert outline(
+        ("Paper", TITLE, BOLD),
+        ("Sam Berg", "", BOLD),  # nothing is under it
+        ("METHOD", "", BOLD),
+        ("3.1. Setup", "", BOLD),
+        ("We did this.", "", ""),
+        ("Note:", "", BOLD),
+        ("Careful.", "", BOLD),
+        ("not bold", "", '<w:b w:val="0"/>'),
+        ("RESULTS", "", BOLD),
+        ("It worked.", "", ""),
+        ("Twice.", "", ""),
+        ("Really.", "", ""),
+        ("THE END", "", BOLD),
+    ) == [
+        ("Paper", "Sam Berg"),
+        ("Paper > METHOD > 3.1. Setup", "We did this.\nNote:\nCareful.\nnot bold"),
+        ("Paper > RESULTS", "It worked.\nTwice.\nReally.\nTHE END"),
+    ]
+
+
+def test_bold_lines_are_text_if_word_has_headings():
+    level = '<w:outlineLvl w:val="0"/>'
+    assert outline(("A", level, ""), ("b", "", BOLD), ("c", "", "")) == [("A", "b\nc")]
+
+
+def test_bold_lines_are_text_if_most_are_bold():
+    lines = [("a", "", BOLD), ("b", "", BOLD), ("c", "", BOLD), ("d", "", "")]
+    assert outline(*lines) == [("", "a\nb\nc\nd")]
+
+
+def test_word_styles_for_headings():
+    assert outline(
+        ("One", '<w:pStyle w:val="Own"/>', ""),
+        ("Two", '<w:pStyle w:val="Sub"/>', ""),
+        ("text", '<w:pStyle w:val="Loop"/>', ""),
+    ) == [("One > Two", "text")]

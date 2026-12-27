@@ -39,48 +39,123 @@ def _cell_text(cell: Element) -> str:
     return " ".join(_run_text(p) for p in _walk(cell) if tag(p) == "p")
 
 
+_OUTLINE_LEVELS = tuple("012345678")  # 9 means text
+_MAX_BOLD_HEADING = 120
+
+
 def _row(cells: list[Element], text: Callable[[Element], str]) -> str:
     return " | ".join(" ".join(text(cell).split()) for cell in cells)
 
 
 def read_docx(data: bytes) -> list[Section]:
     package = Package(data)
-    levels = {}  # style ids can be in any language, but the names of headings can't
-    if "word/styles.xml" in package.names:
-        for style in package.xml("word/styles.xml"):
-            for child in style:
-                if tag(child) == "name":
-                    name = (attribute(child, "val") or "").lower()
-                    if name == "title":
-                        levels[attribute(style, "styleId")] = 0
-                    elif found := re.fullmatch(r"heading (\d)", name):
-                        levels[attribute(style, "styleId")] = int(found[1])
-    outline = Outline()
+    levels = _heading_styles(package)
+    # Each is a text, its heading level if it has one, and whether it is a bold line.
+    found: list[tuple[str, int | None, bool]] = []
 
     def add(parent: Element) -> None:
         for element in parent:
             kind = tag(element)
             if kind == "p":
-                style = next((e for e in _walk(element) if tag(e) == "pStyle"), None)
-                level = levels.get(attribute(style, "val")) if style is not None else None
-                text = _run_text(element)
-                if level is not None and text:
-                    outline.heading(level, text)
-                elif text:
-                    outline.text(text)
+                if text := _run_text(element):
+                    found.append((text, _heading_level(element, levels), _is_bold(element)))
             elif kind == "tbl":
                 for row in _walk(element):
                     if tag(row) == "tr":
                         cells = [cell for cell in _walk(row) if tag(cell) == "tc"]
-                        outline.text(_row(cells, _cell_text))
+                        found.append((_row(cells, _cell_text), None, False))
             elif kind not in _HIDDEN:
                 add(element)  # such as a content control around paragraphs
 
     add(package.xml("word/document.xml"))
+    if not any(level for _, level, _ in found):  # nothing, or only a title
+        found = _bold_headings(found)
     for name in ("word/footnotes.xml", "word/endnotes.xml"):
         if name in package.names:
             add(package.xml(name))
+    outline = Outline()
+    for text, level, _ in found:
+        if level is None:
+            outline.text(text)
+        else:
+            outline.heading(level, text)
     return outline.sections()
+
+
+def _heading_styles(package: Package) -> dict[str | None, int]:
+    """The levels of the styles that are for headings."""
+    if "word/styles.xml" not in package.names:
+        return {}
+    levels: dict[str | None, int] = {}
+    based_on = {}
+    for style in package.xml("word/styles.xml"):
+        id = attribute(style, "styleId")
+        for child in _walk(style):
+            value = attribute(child, "val") or ""
+            if tag(child) == "name":  # an id can be in any language, but this can't
+                if value.lower() == "title":
+                    levels[id] = 0
+                elif match := re.fullmatch(r"heading (\d)", value.lower()):
+                    levels[id] = int(match[1])
+            elif tag(child) == "outlineLvl" and value in _OUTLINE_LEVELS:
+                levels.setdefault(id, int(value) + 1)
+            elif tag(child) == "basedOn":
+                based_on[id] = value
+    for id in based_on:
+        base, seen = id, set()
+        while base in based_on and base not in levels and base not in seen:
+            seen.add(base)
+            base = based_on[base]
+        if base in levels:
+            levels.setdefault(id, levels[base])
+    return levels
+
+
+def _heading_level(paragraph: Element, levels: dict[str | None, int]) -> int | None:
+    for element in _walk(paragraph):
+        if tag(element) == "outlineLvl" and attribute(element, "val") in _OUTLINE_LEVELS:
+            return int(attribute(element, "val") or 0) + 1
+    style = next((e for e in _walk(paragraph) if tag(e) == "pStyle"), None)
+    return levels.get(attribute(style, "val")) if style is not None else None
+
+
+def _is_bold(paragraph: Element) -> bool:
+    runs = [e for e in _walk(paragraph) if tag(e) == "r" and _run_text(e)]
+    return bool(runs) and all(
+        any(
+            tag(mark) == "b" and attribute(mark, "val") not in ("0", "false", "off")
+            for properties in run
+            if tag(properties) == "rPr"
+            for mark in properties
+        )
+        for run in runs
+    )
+
+
+def _bold_headings(
+    found: list[tuple[str, int | None, bool]],
+) -> list[tuple[str, int | None, bool]]:
+    """Many documents have no real headings, only short lines in bold."""
+    levels = [
+        _numbered_level(text)
+        if bold and len(text) <= _MAX_BOLD_HEADING and text[-1] not in ".,;:"
+        else None
+        for text, _, bold in found
+    ]
+    if sum(level is not None for level in levels) > len(found) / 2:
+        return found  # bold means something else here
+    result = []
+    for (text, title, bold), level, following in zip(found, levels, [*levels[1:], 0], strict=True):
+        if level is not None and following is not None and following <= level:
+            level = None  # nothing is under it, so it's text
+        result.append((text, title if title is not None else level, bold))
+    return result
+
+
+def _numbered_level(heading: str) -> int:
+    """2 for "3.1 Method", and 1 without such a number."""
+    number = re.match(r"(\d+(?:\.\d+)*)\.?\s", heading)
+    return number[1].count(".") + 1 if number else 1
 
 
 def _links(package: Package, name: str) -> dict[str, tuple[str, str]]:

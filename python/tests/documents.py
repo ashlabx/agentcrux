@@ -46,6 +46,20 @@ def docx():
     )
 
 
+def word(*paragraphs, styles=""):
+    """Each paragraph is a text and what goes in its w:pPr and w:rPr."""
+    body = "".join(
+        f"<w:p><w:pPr>{paragraph}</w:pPr><w:r><w:rPr>{run}</w:rPr><w:t>{text}</w:t></w:r></w:p>"
+        for text, paragraph, run in paragraphs
+    )
+    return package(
+        **{
+            "word/document.xml": f"<w:document {W}><w:body>{body}</w:body></w:document>",
+            "word/styles.xml": f"<w:styles {W}>{styles}</w:styles>",
+        }
+    )
+
+
 def pptx():
     def link(id, kind, target):
         return f'<Relationship Id="{id}" Type="http://x/{kind}" Target="{target}"/>'

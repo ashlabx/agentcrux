@@ -22,6 +22,9 @@ print(run_tools(llm, "How long do refunds take?", knowledge_tools(knowledge)).te
 
 - **Updating:** call `add_folder()` again. It takes in only files that changed, and drops those
   that are gone. `add_file()` adds one file, and `add_text()` a text from elsewhere.
+- **Headings** become part of where a passage was found, such as "Results > Load test". In a Word
+  file without real headings, short lines in bold are taken as headings. If you update from a version
+  before 0.0.11, use a new knowledge file to get this for Word files that are already in it.
 - **Scans and pictures:** pass `llm` to `get_knowledge_provider()`. Each one costs a call, but only
   once unless the file changes. A PDF page with any text isn't treated as a scan, so text inside
   its pictures is missed.
