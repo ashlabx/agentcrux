@@ -143,3 +143,5 @@ class MemoryLayerConfig(BaseModel):
     provider: str = "sqlite"
     path: str | Path = "memories.db"
     """For provider="sqlite": the file, which is created if need be."""
+    embedding: EmbeddingLayerConfig | None = None
+    """Set this to search by meaning. By default, search is by word."""

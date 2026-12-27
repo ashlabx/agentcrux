@@ -2,6 +2,7 @@
 get similar vectors."""
 
 import math
+import operator
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
@@ -22,11 +23,16 @@ class Embeddings(BaseModel):
 def similarity(a: Sequence[float], b: Sequence[float]) -> float:
     """How close two vectors are in meaning: 1 is the same, and around 0 is
     unrelated. What counts as close differs from model to model."""
-    return math.sumprod(a, b) if hasattr(math, "sumprod") else _sumprod(a, b)
+    if len(a) != len(b):
+        raise ValueError("vectors of different sizes can't be compared")
+    return _sumprod(a, b)
 
 
-def _sumprod(a: Sequence[float], b: Sequence[float]) -> float:
-    return math.fsum(x * y for x, y in zip(a, b, strict=True))
+def _slow_sumprod(a: Sequence[float], b: Sequence[float]) -> float:
+    return sum(map(operator.mul, a, b))
+
+
+_sumprod = getattr(math, "sumprod", _slow_sumprod)  # new in Python 3.12
 
 
 class EmbeddingProvider(ABC):
@@ -39,6 +45,12 @@ class EmbeddingProvider(ABC):
     To add a vendor, subclass EmbeddingBackend, which handles telemetry and
     long lists.
     """
+
+    @property
+    @abstractmethod
+    def id(self) -> str:
+        """Names the model and its settings. Only vectors made under the same id
+        can be compared."""
 
     @abstractmethod
     def embed(self, texts: Sequence[str], *, query: bool = False) -> Embeddings:

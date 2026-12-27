@@ -250,8 +250,8 @@ memory.search("which units?")
 run = run_tools(llm, "How tall is Everest?", memory_tools(memory), approve=approve)
 ```
 
-- **Search is by word, not by meaning:** "which units?" finds the memory above, but "metres or
-  feet?" doesn't. English word endings are ignored.
+- **Search is by word** unless you set `embedding`, as below: "which units?" finds the memory
+  above, but "metres or feet?" doesn't. English word endings are ignored.
 - **Saving needs approval:** `memory_tools(memory)` lets the model search freely, but asks before
   it saves. `save="never"` only lets it search.
 
@@ -265,6 +265,34 @@ run = run_tools(llm, "How tall is Everest?", memory_tools(memory), approve=appro
 - **Privacy:** the file isn't encrypted. Keep it out of version control.
 - **Users:** nothing separates one person's memories from another's. If your app has users, give
   each their own file.
+
+### Searching by meaning
+
+With an [embedding model](#comparing-texts-by-meaning), "metres or feet?" finds "Sam prefers
+metric units". This one runs on your own computer, with [Ollama](https://ollama.com) and
+`ollama pull embeddinggemma`:
+
+```python
+from agentcrux import EmbeddingLayerConfig, MemoryLayerConfig, get_memory_provider
+
+embedding = EmbeddingLayerConfig(
+    provider="openai",
+    base_url="http://localhost:11434/v1",
+    model="embeddinggemma",
+    query_prefix="task: search result | query: ",
+    text_prefix="title: none | text: ",
+)
+memory = get_memory_provider(MemoryLayerConfig(embedding=embedding))
+```
+
+- **Exact words still count a little,** which helps with names and numbers.
+- **It always finds something,** even if nothing is relevant. The model is told to ignore
+  memories that don't fit.
+- **Existing files work.** The first search embeds every memory in the file, so it can be slow.
+  Later ones embed only what's new. Changing the model starts again.
+- **If the embedding model can't be reached,** the search is by word, and a warning is logged if
+  you pass `observability`.
+- **Privacy:** with a vendor's model, every memory and every search is sent to that vendor.
 
 Example: [`memory.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/memory.py).
 
@@ -299,8 +327,8 @@ print(max(zip(stored.vectors, texts), key=lambda pair: similarity(wanted, pair[0
 - **Telemetry and cost** work as for chat, with `price` in the config. Texts are never recorded.
 - **Async:** `aembed()`.
 
-These vendors have so far only been tested with their SDKs against a local fake server. Memory
-search doesn't use embeddings yet.
+Tested for real with EmbeddingGemma in Ollama. OpenAI, Gemini and Bedrock have so far only been
+tested with their SDKs against a local fake server.
 
 Example: [`find_similar.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/find_similar.py).
 

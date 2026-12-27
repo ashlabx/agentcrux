@@ -22,6 +22,9 @@ class MemoryProvider(ABC):
     memory.search("which units?")
     """
 
+    by_meaning = False
+    """Whether search() can find a memory that shares no words with the query."""
+
     @abstractmethod
     def add(self, text: str, *, source: str = "user") -> Memory:
         """Store a memory. If the same text is stored already, that one is
@@ -30,7 +33,8 @@ class MemoryProvider(ABC):
     @abstractmethod
     def search(self, query: str, limit: int = 5) -> list[Memory]:
         """The memories that fit `query` best, best first. It can be a question,
-        a few words or a whole message."""
+        a few words or a whole message. A search by meaning always finds
+        something, however little it has to do with the query."""
 
     @abstractmethod
     def recent(self, limit: int = 50) -> list[Memory]:

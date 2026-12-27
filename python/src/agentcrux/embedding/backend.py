@@ -51,6 +51,12 @@ class EmbeddingBackend(EmbeddingProvider):
         self.tags = {"provider": self.name, "model": config.model or self.name}
 
     @property
+    def id(self) -> str:
+        config = self.config
+        parts = [self.name, config.model, config.dimensions, config.text_prefix]
+        return "/".join(str(part or "") for part in parts).rstrip("/")
+
+    @property
     def model(self) -> str:
         if not self.config.model:
             raise ConfigError(f"embedding.model is required for provider={self.name!r}")

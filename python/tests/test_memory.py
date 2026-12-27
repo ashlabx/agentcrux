@@ -12,14 +12,20 @@ import pytest
 from agentcrux import (
     ConfigError,
     ConversationsLayerConfig,
+    EmbeddingLayerConfig,
+    LLMRequestError,
+    LLMUnavailableError,
     MemoryLayerConfig,
+    ObservabilityLayerConfig,
     ToolCall,
     UnknownProviderError,
     get_conversation_provider,
     get_memory_provider,
+    get_observability_provider,
     memory_tools,
     run_tools,
 )
+from agentcrux.embedding import MockEmbeddingProvider
 from agentcrux.llm import MockLLMProvider
 
 
@@ -201,3 +207,135 @@ def test_the_example_runs(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "You said: Hello" in result.stdout
+
+
+MOCK = EmbeddingLayerConfig(provider="mock")
+
+
+class Synonyms(MockEmbeddingProvider):
+    """Knows that some words mean the same."""
+
+    def _embed(self, texts, query):
+        same = {"metres": "units", "feet": "units"}
+        return super()._embed([" ".join(same.get(w, w) for w in t.split()) for t in texts], query)
+
+
+@pytest.fixture(params=["sqlite", "in_memory"])
+def by_meaning(request, tmp_path):
+    config = MemoryLayerConfig(provider=request.param, path=tmp_path / "memories.db")
+    embedding = Synonyms()
+    memory = get_memory_provider(config, embedding=embedding)
+    memory.calls = embedding.calls
+    return memory
+
+
+def test_search_by_meaning(by_meaning, memory):
+    for each in (by_meaning, memory):
+        each.add("Sam prefers metric units")
+        each.add("The deploy failed")
+    assert (by_meaning.by_meaning, memory.by_meaning) == (True, False)
+    assert texts(memory.search("metres or feet")) == []
+    assert texts(by_meaning.search("metres or feet", 1)) == ["Sam prefers metric units"]
+    assert len(by_meaning.search("nothing like it")) == 2
+    assert by_meaning.search(" ") == by_meaning.search("deploy", 0) == []
+
+
+def test_each_memory_is_embedded_once(by_meaning):
+    by_meaning.add("a")
+    by_meaning.add("b")
+    assert by_meaning.calls == []
+    by_meaning.search("a")
+    by_meaning.add("c")
+    by_meaning.search("a")
+    assert by_meaning.calls == [["a", "b"], ["a"], ["c"], ["a"]]
+
+
+def test_long_memories_are_shortened_for_the_model(by_meaning):
+    by_meaning.add("tea " * 5000)
+    assert len(by_meaning.search("tea " * 5000)) == 1
+    assert all(len(text) <= 6000 for call in by_meaning.calls for text in call)
+
+
+def test_shared_words_decide_between_equals(tmp_path):
+    class Blind(MockEmbeddingProvider):
+        def _vector(self, words):
+            return [1.0, 0.0]
+
+    memory = get_memory_provider(MemoryLayerConfig(provider="in_memory"), embedding=Blind())
+    for number in range(1000, 1020):
+        memory.add(f"Ticket OPS-{number}")
+    assert texts(memory.search("OPS-1007", 1)) == ["Ticket OPS-1007"]
+    assert texts(memory.search("?", 1)) == ["Ticket OPS-1019"]
+
+
+def test_a_file_can_start_and_stop_using_meaning(path):
+    open_file(path).add("Sam likes tea")
+    config = MemoryLayerConfig(path=path, embedding=MOCK)
+    assert texts(get_memory_provider(config).search("coffee")) == ["Sam likes tea"]
+    plain = open_file(path)
+    assert plain.search("coffee") == []
+    assert plain.delete(1)
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT count(*) FROM memory_vectors").fetchone() == (0,)
+    db.close()
+
+
+def test_a_new_model_makes_new_vectors(path):
+    for dimensions in (8, 16):
+        embedding = MockEmbeddingProvider(
+            EmbeddingLayerConfig(provider="mock", dimensions=dimensions)
+        )
+        memory = get_memory_provider(MemoryLayerConfig(path=path), embedding=embedding)
+        memory.add("tea")
+        assert texts(memory.search("tea")) == ["tea"]
+        assert embedding.calls == [["tea"], ["tea"]]
+
+
+def test_a_memory_deleted_during_the_call_is_left_out(path):
+    class Slow(MockEmbeddingProvider):
+        def _embed(self, texts, query):
+            open_file(path).delete(1)
+            return super()._embed(texts, query)
+
+    memory = get_memory_provider(MemoryLayerConfig(path=path), embedding=Slow())
+    memory.add("a")
+    memory.add("b")
+    assert texts(memory.search("a")) == ["b"]
+
+
+def test_search_falls_back_to_words(caplog):
+    class Broken(MockEmbeddingProvider):
+        error = LLMUnavailableError("mock: down")
+
+        def _embed(self, texts, query):
+            raise self.error
+
+    memory = get_memory_provider(
+        MemoryLayerConfig(provider="in_memory"),
+        embedding=Broken(),
+        observability=get_observability_provider(ObservabilityLayerConfig(provider="stdlib")),
+    )
+    memory.add("Sam likes tea")
+    assert texts(memory.search("tea")) == ["Sam likes tea"]
+    assert "memory.searched_by_word_only" in caplog.text
+    Broken.error = LLMRequestError("mock: no such model")
+    with pytest.raises(LLMRequestError):
+        memory.search("tea")
+
+
+def test_threads_searching_by_meaning(by_meaning):
+    def work(number):
+        by_meaning.add(f"fact {number}")
+        return texts(by_meaning.search(f"fact {number}", 1))
+
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(work, range(24))) == [[f"fact {number}"] for number in range(24)]
+
+
+def test_the_model_is_told_how_search_works(memory, by_meaning):
+    def described(memory):
+        spec = memory_tools(memory)[0].input_schema
+        assert "{query}" not in str(spec)
+        return "by word" in str(spec)
+
+    assert described(memory) and not described(by_meaning)
