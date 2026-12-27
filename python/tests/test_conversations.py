@@ -4,6 +4,7 @@ import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,13 @@ def open_file(path):
 
 def user(*texts):
     return [Message.user(text) for text in texts]
+
+
+def wait_for_clock():
+    # Some systems, such as Windows, update the clock only every few milliseconds.
+    start = datetime.now(UTC)
+    while datetime.now(UTC) <= start:
+        pass
 
 
 EVERY_KIND = [
@@ -111,6 +119,7 @@ def test_changing_a_loaded_chat_does_not_change_the_saved_one(chats):
 def test_recent_and_delete(chats):
     for id in ("a", "b", "c"):
         chats.save(chats.load(id), user("1", "2"))
+        wait_for_clock()
     chats.save(chats.load("a"), user("1"))
     assert [(c.id, c.message_count) for c in chats.recent()] == [("a", 1), ("c", 2), ("b", 2)]
     assert [c.id for c in chats.recent(2)] == ["a", "c"]
