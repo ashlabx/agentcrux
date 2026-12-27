@@ -8,7 +8,8 @@
 Build AI agents in Python on your own computer, and see what they do: every model call, tool
 call, token and cost can be recorded, with no extra service to run.
 
-> **Pre-alpha.** It works, but expect breaking changes between versions.
+> **Early version.** It works, but updates may change how things are used, so your code may need
+> small changes when you upgrade.
 
 ## Try it
 
