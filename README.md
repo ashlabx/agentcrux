@@ -81,6 +81,8 @@ only been tested with their SDKs against a local fake server. If you try one,
 - [Guide](python/README.md): how each part works
 - [Examples](python/examples): short programs to run and change
 - [Releases](https://github.com/ashlabx/agentcrux/releases): what changed
+- [Contributing](CONTRIBUTING.md): how to report a problem or send a change
+- [Security](SECURITY.md): how to report a vulnerability, and what to know
 
 ## License
 

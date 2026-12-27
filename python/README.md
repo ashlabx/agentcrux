@@ -595,6 +595,9 @@ python3 -m venv .venv
 To see which lines the tests miss, run `coverage run -m pytest`, `coverage combine` and
 `coverage report` from `.venv/bin`. The build fails below 95%.
 
+To send a change, see the
+[contributing guide](https://github.com/ashlabx/agentcrux/blob/main/CONTRIBUTING.md).
+
 ## License
 
 [Apache 2.0](https://github.com/ashlabx/agentcrux/blob/main/python/LICENSE)
