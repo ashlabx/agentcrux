@@ -45,6 +45,10 @@ class LLMOutputError(LLMError):
     """The model replied, but the reply doesn't fit what was asked."""
 
 
+class DocumentError(AgentCruxError):
+    """A document can't be read."""
+
+
 class ToolBlocked(AgentCruxError):
     """Raise this in a `before` hook to stop a tool call. The model sees the reason."""
 

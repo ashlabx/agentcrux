@@ -72,6 +72,7 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | `context`: keeping long chats within a size | `drop` (default), `summarize` |
 | `memory`: facts kept across chats | `sqlite` (default), `in_memory` |
 | `embedding`: comparing texts by meaning | `openai`, `gemini`, `bedrock`, `mock` |
+| `knowledge`: searching your own documents | `sqlite` (default), `in_memory` |
 | `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
 
 Anthropic has been tried against the live service, and local models with Ollama. OpenAI, Gemini
@@ -344,6 +345,51 @@ memory = get_memory_provider(MemoryLayerConfig(embedding=embedding))
 
 Example: [`memory.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/memory.py).
 
+## Searching your documents
+
+Point it at a folder, and a model can answer from your files and say where it found the answer:
+
+```python
+from agentcrux import get_knowledge_provider, knowledge_tools
+
+knowledge = get_knowledge_provider()  # a SQLite file, knowledge.db in the current folder
+result = knowledge.add_folder("docs")
+print(result.skipped)  # files that couldn't be read, and why
+
+print(run_tools(llm, "How long do refunds take?", knowledge_tools(knowledge)).text)
+```
+
+| Kind | Files | Needs |
+| --- | --- | --- |
+| Text | plain text, code, Markdown, HTML, CSV, JSON and other text files | |
+| Office | Word (`.docx`), PowerPoint (`.pptx`), OpenDocument (`.odt`, `.odp`, `.ods`) | |
+| Other | e-books (`.epub`), emails (`.eml`), notebooks (`.ipynb`) | |
+| PDF, Excel, RTF | `.pdf`, `.xlsx`, `.rtf` | `pip install 'agentcrux[documents]'` |
+| Scans and pictures | scanned PDF pages, `.png`, `.jpg`, `.webp`, `.gif` | a model that reads images |
+
+- **Updating:** call `add_folder()` again. It takes in only files that changed, and drops those
+  that are gone. `add_file()` adds one file, and `add_text()` a text from elsewhere.
+- **Scans and pictures:** pass `llm` to `get_knowledge_provider()`. Each one costs a call, but only
+  once unless the file changes. A PDF page with any text isn't treated as a scan, so text inside
+  its pictures is missed.
+- **Not supported:** old Office files (`.doc`, `.xls`, `.ppt`), sound, video, zip files and files
+  with a password. They are listed in `skipped`. To add a kind of file, pass `readers`, such as
+  `{".log": read_log}`, with a function that turns bytes into a list of `Section`.
+- **By word or by meaning,** as for memory. Set `embedding` in `KnowledgeLayerConfig` to
+  [search by meaning](#searching-by-meaning). Every passage is then embedded when you add it. With
+  a local model on a laptop without a graphics card, a few hundred passages can take minutes.
+- **Left out of folders:** hidden files, links, `node_modules`, `venv`, and files that usually hold
+  keys, such as `.pem`. Other secrets in your files aren't recognized, so choose the folder with
+  care: the text is copied to a file that isn't encrypted, and what a search finds is sent to the
+  model.
+- **Trust:** if somebody else can write to the documents, they can try to give the model
+  instructions. Be careful about combining this with tools that can do harm.
+- **Size:** a search by meaning looks at every passage, which takes about a third of a second for
+  10,000 of them.
+- **Async:** `aadd_folder()`, `asearch()` and so on.
+
+Example: [`ask_documents.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/ask_documents.py).
+
 ## Comparing texts by meaning
 
 An embedding model turns a text into a vector, a list of numbers. Texts with a similar meaning
@@ -426,7 +472,40 @@ Every layer has the same shape:
 | `<name>_provider.py` | One implementation of that class |
 | `factory.py` | `get_<layer>_provider(config)`, which picks a provider by name |
 
-The `llm` and `tools` layers also let you run your own code before and after each call.
+### Hooks
+
+You can run your own code before and after each call, to log it, change it or stop it:
+
+```python
+import re
+
+from agentcrux import Call
+from agentcrux.memory import HookedMemoryProvider
+
+
+def hide_numbers(call: Call) -> Call | None:
+    if call.operation == "add":
+        return call.replace(text=re.sub(r"\d{6,}", "[number]", call.arguments["text"]))
+
+
+memory = HookedMemoryProvider(memory, before=hide_numbers)
+```
+
+| Layer | How |
+| --- | --- |
+| `memory`, `conversations`, `knowledge`, `embedding` | `Hooked...Provider(provider, before=..., after=...)`, as above |
+| `llm` | `HookedLLMProvider`, whose hooks get the request and the response |
+| `tools` | `before` and `after` in [`run_tools()`](#giving-a-model-tools) |
+| `knowledge`, for the text of documents | `before_store` in `get_knowledge_provider()` |
+
+- `before(call)` returns a changed call or None, or raises an error to stop it.
+- `after(call, result, error)` returns a changed result or None. It also runs when a call fails.
+- Hooks can be async functions if you use the async methods, except `before_store`.
+- `before_store(source, sections)` returns the sections to keep, or raises `DocumentError` to refuse
+  the document. After changing it, start a new knowledge file, as unchanged documents aren't read
+  again.
+- `context`, `metrics` and `observability` have no hooks. What `context` leaves of a conversation
+  goes through the `llm` hooks.
 
 Ground rules:
 

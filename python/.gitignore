@@ -9,3 +9,4 @@ build/
 conversations.db*
 memories.db*
 .coverage*
+knowledge.db*

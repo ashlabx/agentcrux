@@ -1,9 +1,11 @@
 """Build AI agents locally, with observability and metrics built in."""
 
+from ._hooks import Call
 from .config import (
     ContextLayerConfig,
     ConversationsLayerConfig,
     EmbeddingLayerConfig,
+    KnowledgeLayerConfig,
     LLMLayerConfig,
     MemoryLayerConfig,
     MetricsLayerConfig,
@@ -18,6 +20,7 @@ from .errors import (
     AgentCruxError,
     ConfigError,
     ConversationConflictError,
+    DocumentError,
     LLMError,
     LLMOutputError,
     LLMRequestError,
@@ -30,6 +33,7 @@ from .errors import (
     UnknownProviderError,
     UnsafeTelemetryKeyError,
 )
+from .knowledge import KnowledgeProvider, Passage, get_knowledge_provider, knowledge_tools
 from .llm import (
     Image,
     LLMProvider,
@@ -66,6 +70,7 @@ from .tools import (
 )
 
 __all__ = [
+    "Call",
     "ContextLayerConfig",
     "ContextProvider",
     "Conversation",
@@ -74,10 +79,13 @@ __all__ = [
     "ConversationsLayerConfig",
     "AgentCruxError",
     "ConfigError",
+    "DocumentError",
     "EmbeddingLayerConfig",
     "EmbeddingProvider",
     "Embeddings",
     "Image",
+    "KnowledgeLayerConfig",
+    "KnowledgeProvider",
     "LLMError",
     "LLMLayerConfig",
     "LLMOutputError",
@@ -95,6 +103,7 @@ __all__ = [
     "MissingDependencyError",
     "ObservabilityLayerConfig",
     "ObservabilityProvider",
+    "Passage",
     "Pricing",
     "StreamEvent",
     "SuggestedMemory",
@@ -117,11 +126,13 @@ __all__ = [
     "get_context_provider",
     "get_conversation_provider",
     "get_embedding_provider",
+    "get_knowledge_provider",
     "get_llm_provider",
     "get_memory_provider",
     "get_metrics_provider",
     "get_observability_provider",
     "get_tool_provider",
+    "knowledge_tools",
     "memory_tools",
     "run_tools",
     "similarity",

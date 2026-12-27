@@ -135,6 +135,18 @@ class ConversationsLayerConfig(BaseModel):
     """For provider="sqlite": the file, which is created if need be."""
 
 
+class KnowledgeLayerConfig(BaseModel):
+    """Settings for searching documents."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = "sqlite"
+    path: str | Path = "knowledge.db"
+    """For provider="sqlite": the file, which is created if need be."""
+    embedding: EmbeddingLayerConfig | None = None
+    """Set this to search by meaning. By default, search is by word."""
+
+
 class MemoryLayerConfig(BaseModel):
     """Settings for storing memories."""
 
