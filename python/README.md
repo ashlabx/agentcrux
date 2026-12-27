@@ -74,8 +74,8 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | `embedding`: comparing texts by meaning | `openai`, `gemini`, `bedrock`, `mock` |
 | `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
 
-Anthropic has been tried against the live service. OpenAI, Gemini and Bedrock have so far only
-been tested with their SDKs against a local fake server.
+Anthropic has been tried against the live service, and local models with Ollama. OpenAI, Gemini
+and Bedrock have so far only been tested with their SDKs against a local fake server.
 
 ## Talking to a model
 
@@ -108,8 +108,8 @@ print(llm.complete("Describe Oslo.", output_schema=City).output)
 `acomplete()` and `astream()` are the async versions. To switch vendors, change the
 config; the rest of the code stays the same.
 
-- **Local models:** use `provider="openai"` with the server's `base_url`, such as
-  `http://localhost:11434/v1` for Ollama. No API key is needed.
+- **Local models:** use `provider="openai"` with the server's `base_url`; see
+  [below](#local-models).
 - **Telemetry:** pass `observability` and `metrics` to `get_llm_provider()` to record the
   duration, tokens, cost and errors of every call. Prompts and replies are left out unless
   you set `record_content=True`. Cost needs `pricing` in the config.
@@ -118,6 +118,27 @@ config; the rest of the code stays the same.
   temporary failures, so a bad API key is still reported.
 - **Tests:** `provider="mock"` needs no network, and `MockLLMProvider(replies=[...])`
   follows a script.
+
+### Local models
+
+With [Ollama](https://ollama.com) and `ollama pull qwen3:1.7b`, no API key is needed and nothing
+leaves your computer:
+
+```python
+llm = get_llm_provider(
+    LLMLayerConfig(provider="openai", model="qwen3:1.7b", base_url="http://localhost:11434/v1")
+)
+```
+
+- **Give Ollama more room.** On most computers it reads only about 4,000 tokens by default. If a
+  conversation is longer, it drops the start **without an error**, and the model answers as if it
+  had never seen it. Raise the context length in the app's settings, or start the server with
+  `OLLAMA_CONTEXT_LENGTH=16384 ollama serve`. More room needs more memory.
+- **Then keep chats within it,** with [`context`](#long-conversations) and a `max_tokens` well
+  below that number, as replies need room too.
+- **Thinking can be slow.** Models that think, such as this one, are quicker with
+  `request_options={"reasoning_effort": "none"}`. If you leave it on, a low `max_tokens` can be
+  used up by thinking, and the reply is then empty.
 
 ## Giving a model tools
 
