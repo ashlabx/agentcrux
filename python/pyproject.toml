@@ -26,6 +26,9 @@ classifiers = [
 ]
 dependencies = ["pydantic>=2"]
 
+[project.scripts]
+agentcrux = "agentcrux.cli:main"
+
 [project.urls]
 Repository = "https://github.com/ashlabx/agentcrux"
 Issues = "https://github.com/ashlabx/agentcrux/issues"

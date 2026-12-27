@@ -11,6 +11,7 @@ from .checks import (
     matches,
     used_tool,
 )
+from .draft import DraftedCase, DraftedCases, draft_cases, quotes_from
 from .factory import get_judge_provider
 from .hooks import HookedJudgeProvider
 from .llm_provider import LLMJudgeProvider
@@ -24,6 +25,8 @@ __all__ = [
     "CaseResult",
     "Check",
     "CheckResult",
+    "DraftedCase",
+    "DraftedCases",
     "HookedJudgeProvider",
     "JudgeProvider",
     "LLMJudgeProvider",
@@ -36,10 +39,12 @@ __all__ = [
     "contains",
     "contains_number",
     "cost_under",
+    "draft_cases",
     "evaluate",
     "faster_than",
     "get_judge_provider",
     "judged",
     "matches",
+    "quotes_from",
     "used_tool",
 ]

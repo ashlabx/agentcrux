@@ -84,7 +84,7 @@ class SearchIndex:
         """Call this in the transaction that adds the item."""
         db.execute(
             f"INSERT INTO {self._name}_words (rowid, words) VALUES (?, ?)",
-            (id, " ".join(_words(text))),
+            (id, " ".join(words(text))),
         )
 
     def remove(self, db: sqlite3.Connection, id: int) -> None:
@@ -167,7 +167,7 @@ class SearchIndex:
                 )
 
 
-def _words(text: str) -> list[str]:
+def words(text: str) -> list[str]:
     """The words in a text. In scripts without spaces, each character is one."""
     kept = "".join(char if unicodedata.category(char)[0] in "LMN" else " " for char in text)
     return _UNSPACED_RUN.sub(lambda run: f" {' '.join(run[0])} ", kept).split()
@@ -178,7 +178,7 @@ def _terms(query: str) -> list[str]:
     spaces, so there each pair of neighbours is a term."""
     terms: dict[str, None] = {}  # a set that keeps its order
     before = None
-    for word in _words(query):
+    for word in words(query):
         unspaced = _UNSPACED_RUN.fullmatch(word)
         if not unspaced:
             terms[f'"{word}"'] = None
