@@ -32,6 +32,8 @@ from pydantic_core import to_json
 
 from .._hooks import asettle, settle
 from .._telemetry import in_own_context
+from ..config import ContextLayerConfig
+from ..context import ContextProvider, Trimmed, get_context_provider
 from ..errors import (
     ConfigError,
     LLMRequestError,
@@ -64,9 +66,9 @@ class ToolRun:
     rounds: int
     """How many times the model was called."""
     usage: Usage
-    """Tokens used by all rounds together."""
+    """Tokens used by all rounds together, and by any summaries."""
     cost: float | None
-    """Cost of all rounds together, when the LLM config has `pricing`."""
+    """Cost of the same calls, when the LLM config has `pricing`."""
 
     @property
     def text(self) -> str:
@@ -110,6 +112,7 @@ class ToolOptions(TypedDict, total=False):
     timeout: float | None
     parallel: bool
     max_result_chars: int
+    context: ContextProvider | ContextLayerConfig | None
     record_content: bool
     observability: ObservabilityProvider | None
     metrics: MetricsProvider | None
@@ -188,6 +191,7 @@ class _Runner:
         timeout: float | None = 60,
         parallel: bool = True,
         max_result_chars: int = 50_000,
+        context: ContextProvider | ContextLayerConfig | None = None,
         record_content: bool = False,
         observability: ObservabilityProvider | None = None,
         metrics: MetricsProvider | None = None,
@@ -211,10 +215,16 @@ class _Runner:
         self.record_content = record_content
         self.observability = observability or NoopObservabilityProvider()
         self.metrics = metrics or NoopMetricsProvider()
+        if isinstance(context, ContextLayerConfig):
+            context = get_context_provider(
+                context, llm=llm, observability=observability, metrics=metrics
+            )
+        self.context = context
         self.tools: list[Tool] = []
         self.providers: dict[str, ToolProvider] = {}
         self.messages: list[Message] = []
         self.responses: list[LLMResponse] = []
+        self.summaries: list[LLMResponse] = []
 
     def start(
         self,
@@ -237,6 +247,10 @@ class _Runner:
                     f"these tools need approval, so pass `approve`: {', '.join(names)}"
                 )
 
+    def trimmed(self, trimmed: Trimmed) -> None:
+        self.messages = trimmed.messages
+        self.summaries += trimmed.responses
+
     def take(self, response: LLMResponse) -> bool:
         """Add a reply to the conversation. True if it asks for tools."""
         self.responses.append(response)
@@ -249,13 +263,14 @@ class _Runner:
         return True
 
     def outcome(self, span: Span) -> ToolRun:
+        calls = [*self.responses, *self.summaries]
         usage = Usage(
             **{
-                name: sum(getattr(response.usage, name) for response in self.responses)
+                name: sum(getattr(response.usage, name) for response in calls)
                 for name in Usage.model_fields
             }
         )
-        costs = [response.cost for response in self.responses if response.cost is not None]
+        costs = [response.cost for response in calls if response.cost is not None]
         span.set(rounds=len(self.responses), stop_reason=self.responses[-1].stop_reason)
         return ToolRun(
             response=self.responses[-1],
@@ -410,6 +425,9 @@ class _Runner:
         with in_own_context(self.agent_span()) as (context, span):
             while True:
                 request = {"tools": self.tools, **self.request}
+                if self.context:
+                    sizes = {"system": self.request["system"], "tools": self.tools}
+                    self.trimmed(context.run(self.context.trim, self.messages, **sizes))
                 if streaming:
                     response = yield from self.stream_reply(context, request)
                 else:
@@ -455,6 +473,9 @@ class _Runner:
         with self.agent_span() as span, suppress(_Stopped):
             while True:
                 request = {"tools": self.tools, **self.request}
+                if self.context:
+                    sizes = {"system": self.request["system"], "tools": self.tools}
+                    self.trimmed(await self.context.atrim(self.messages, **sizes))
                 if emit:
                     response = await self.astream_reply(request, emit)
                 else:
@@ -506,6 +527,7 @@ def run_tools(
     timeout: float | None = 60,
     parallel: bool = True,
     max_result_chars: int = 50_000,
+    context: ContextProvider | ContextLayerConfig | None = None,
     record_content: bool = False,
     observability: ObservabilityProvider | None = None,
     metrics: MetricsProvider | None = None,
@@ -522,6 +544,8 @@ def run_tools(
     timeout           seconds each tool may take. A function that overruns is
                       abandoned, but Python can't stop it, so it may still finish
     max_result_chars  longer results are shortened
+    context           what to do when the conversation gets too long; by default
+                      it is always sent whole
     record_content    also record arguments and results in telemetry
 
     The remaining arguments are the same as for llm.complete().
@@ -539,6 +563,7 @@ def run_tools(
         timeout=timeout,
         parallel=parallel,
         max_result_chars=max_result_chars,
+        context=context,
         record_content=record_content,
         observability=observability,
         metrics=metrics,

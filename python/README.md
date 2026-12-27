@@ -69,6 +69,7 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | `llm`: chat, tools, streaming, structured output | `anthropic`, `openai`, `gemini`, `bedrock`, `fallback`, `mock` |
 | `tools`: running functions for a model | `local`, `mcp`, `mock` |
 | `conversations`: chats that can be continued later | `sqlite` (default), `in_memory` |
+| `context`: keeping long chats within a size | `drop` (default), `summarize` |
 | `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
 
 Anthropic has been tried against the live service. OpenAI, Gemini and Bedrock have so far only
@@ -232,6 +233,42 @@ chats.save(chat, run.messages)
   make sure they can only name their own chats.
 
 Example: [`saved_chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/saved_chat.py).
+
+## Long conversations
+
+A chat that keeps growing costs more with every message, and in the end no longer fits the
+model. Set a size, and the oldest part is left out once it gets there:
+
+```python
+from agentcrux import ContextLayerConfig
+
+run = run_tools(llm, messages, tools, context=ContextLayerConfig(max_tokens=100_000))
+```
+
+| `provider` | What happens to the oldest messages | |
+| --- | --- | --- |
+| `drop` (default) | They are left out | Free, but the model forgets them |
+| `summarize` | A model replaces them with a summary | An extra call each time, and details can be lost or wrong |
+
+- **Off by default:** without `context`, everything is sent.
+- **Nothing is deleted:** `run.messages` still has every message, with a mark where the chat was
+  cut. Save them and continue as usual, and the model keeps getting the shorter version.
+- **How much is kept:** half of `max_tokens`, or `keep_tokens` if you set it. Trimming rarely
+  but deeply keeps a vendor's prompt cache useful.
+- **What is kept:** the newest whole turns. In a turn that is too long by itself, the question
+  and the latest tool calls with their results.
+- **Sizes are estimates,** and too low for base64 text. Stay well below the model's own limit,
+  with room for the reply. One message that is too long by itself is still sent.
+- **A cheaper model for summaries:** set `llm=LLMLayerConfig(...)` in the config. It is sent the
+  older messages, so choose one you trust with them. Their cost is included in `run.cost`
+  if that config has `pricing`.
+- **Failed summaries** raise an error, like any failed model call.
+- **Telemetry:** a `context.trim` span, and a `context.too_large` warning if a request couldn't
+  be made small enough.
+- **Without `run_tools()`:** `get_context_provider(config, llm=llm).trim(messages).messages`
+  gives the messages to pass to the model, and `atrim()` is the async version.
+
+Example: [`long_chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/long_chat.py).
 
 ## Design
 

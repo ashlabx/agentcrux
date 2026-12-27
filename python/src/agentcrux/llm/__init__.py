@@ -1,5 +1,6 @@
 from .backend import LLMBackend
 from .base import (
+    Cut,
     Image,
     LLMProvider,
     LLMRequest,
@@ -17,6 +18,7 @@ from .hooks import HookedLLMProvider
 from .mock_provider import MockLLMProvider
 
 __all__ = [
+    "Cut",
     "FallbackLLMProvider",
     "HookedLLMProvider",
     "Image",

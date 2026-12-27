@@ -81,6 +81,22 @@ class ToolsLayerConfig(BaseModel):
     """The provider's own arguments; see its class."""
 
 
+class ContextLayerConfig(BaseModel):
+    """Settings for keeping long conversations within a size."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = "drop"
+    max_tokens: int
+    """Trim when a request is larger than this. It is estimated, so stay well
+    below the model's own limit."""
+    keep_tokens: int | None = None
+    """How large a request may be after a trim. By default, half of max_tokens."""
+    llm: LLMLayerConfig | None = None
+    """For provider="summarize": the model that writes the summaries, if it
+    shouldn't be the one having the conversation."""
+
+
 class ConversationsLayerConfig(BaseModel):
     """Settings for storing conversations."""
 
