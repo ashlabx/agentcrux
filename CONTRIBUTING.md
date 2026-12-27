@@ -41,7 +41,8 @@ pip install -e ".[dev]" ruff==0.17.8
 pytest
 ```
 
-The tests need no keys and make no calls to real models.
+The tests need no keys and make no calls to real models. Those that run code in containers are
+skipped unless Docker is running.
 
 ## How the code is laid out
 

@@ -147,6 +147,27 @@ class KnowledgeLayerConfig(BaseModel):
     """Set this to search by meaning. By default, search is by word."""
 
 
+class CodeExecutionLayerConfig(BaseModel):
+    """Settings for running code that a model wrote."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = "docker"
+    image: str = Field("python:3.14-slim", pattern=r"^[a-zA-Z0-9]")
+    """The Docker image. It needs Python, and can add packages such as pandas."""
+    network: bool = False
+    """Whether the code can use the internet, and with it your local network."""
+    timeout: float = Field(30, gt=0)
+    """Seconds a run may take, without the time to start the container."""
+    memory_mb: int = Field(512, ge=32)
+    """Memory for a run, including the files it writes."""
+    disk_mb: int = Field(256, ge=1)
+    """How much of that memory files may take up."""
+    cpus: float = Field(1, gt=0)
+    max_output_bytes: int = Field(40_000, ge=100)
+    """Of a longer output, only the start and the end are kept."""
+
+
 class MemoryLayerConfig(BaseModel):
     """Settings for storing memories."""
 

@@ -1,7 +1,14 @@
 """Build AI agents locally, with observability and metrics built in."""
 
 from ._hooks import Call
+from .code_execution import (
+    CodeExecutionProvider,
+    CodeResult,
+    code_tools,
+    get_code_execution_provider,
+)
 from .config import (
+    CodeExecutionLayerConfig,
     ContextLayerConfig,
     ConversationsLayerConfig,
     EmbeddingLayerConfig,
@@ -27,6 +34,7 @@ from .errors import (
     LLMUnavailableError,
     MissingAPIKeyError,
     MissingDependencyError,
+    SandboxError,
     ToolBlocked,
     ToolConnectionError,
     ToolRoundLimitError,
@@ -72,6 +80,12 @@ from .tools import (
 
 __all__ = [
     "Call",
+    "CodeExecutionLayerConfig",
+    "CodeExecutionProvider",
+    "CodeResult",
+    "SandboxError",
+    "code_tools",
+    "get_code_execution_provider",
     "ContextLayerConfig",
     "ContextProvider",
     "Conversation",

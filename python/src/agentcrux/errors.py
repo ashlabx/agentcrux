@@ -49,6 +49,10 @@ class DocumentError(AgentCruxError):
     """A document can't be read."""
 
 
+class SandboxError(AgentCruxError):
+    """Code couldn't be run at all, e.g. because Docker isn't running."""
+
+
 class ToolBlocked(AgentCruxError):
     """Raise this in a `before` hook to stop a tool call. The model sees the reason."""
 

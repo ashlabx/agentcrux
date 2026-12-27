@@ -62,6 +62,7 @@ source = ["agentcrux"]
 branch = true
 parallel = true
 patch = ["subprocess"]  # the examples run in programs of their own
+omit = ["*/code_execution/_in_sandbox.py"]  # runs in containers, where it can't be measured
 
 [tool.coverage.report]
 fail_under = 95  # the badge in ../README.md says so too

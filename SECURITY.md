@@ -20,6 +20,7 @@ Problems we want to hear about include:
 - a tool that needs approval running without it, or after a hook blocked it
 - keys, prompts or replies ending up in telemetry when they shouldn't
 - headers or data sent to an address that wasn't allowed
+- code run by the `code_execution` layer reaching files, variables or a network it shouldn't
 - a document, a reply from a server or a saved file that makes agentcrux run code or read files it
   shouldn't
 
@@ -32,6 +33,8 @@ These are known limits rather than vulnerabilities:
   for tools that can do harm.
 - **Tools run with your access.** They can do whatever your program can, and so can an MCP server
   started with `command`.
+- **Containers aren't perfect.** The `code_execution` layer relies on Docker to keep code apart, and is no
+  stronger than the Docker you have installed.
 - **Saved files aren't encrypted.** Chats, memories and the text of your documents are kept in SQLite
   files. New ones can be read only by your user, on systems with Unix permissions.
 - **What you send to a vendor goes to that vendor.** That includes what a search finds in your
