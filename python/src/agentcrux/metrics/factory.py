@@ -28,7 +28,7 @@ def get_metrics_provider(
     config = config or MetricsLayerConfig()
     if config.provider == "otel" and "otel" not in _REGISTRY:
         raise MissingDependencyError(
-            "metrics.provider='otel' needs the 'otel' extra: pip install 'agentcrux[otel]'"
+            "metrics.provider='otel' needs the 'otel' extra: pip install \"agentcrux[otel]\""
         )
     provider_cls = _REGISTRY.get(config.provider)
     if provider_cls is None:

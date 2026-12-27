@@ -1,6 +1,6 @@
 """Use a local Ollama model, and Claude whenever Ollama isn't running.
 
-Needs `pip install 'agentcrux[openai,anthropic]'` and Anthropic credentials.
+Needs `pip install "agentcrux[openai,anthropic]"` and Anthropic credentials.
 """
 
 from agentcrux import LLMLayerConfig, get_llm_provider

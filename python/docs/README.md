@@ -1,0 +1,29 @@
+# agentcrux guide
+
+New here? [Run your first agent](../README.md#start-here), then build an assistant.
+
+**Start**
+
+- [Build your first assistant](first-assistant.md): from your own files, with a test, in about ten minutes
+
+**Basics**
+
+- [Models](models.md): Claude, OpenAI, Gemini, Bedrock and local ones
+- [Tools](tools.md): let a model call your functions and MCP servers, and approve the risky ones
+- [Seeing what it does](telemetry.md): logs, timings, tokens and cost
+
+**What it knows**
+
+- [Your documents](documents.md): answers from your files
+- [Conversations](conversations.md): chats that can be continued, and don't grow too long
+- [Memory](memory.md): facts kept from one chat to the next
+- [Embeddings](embeddings.md): comparing texts by meaning
+
+**Going further**
+
+- [Evaluation](evaluation.md): test how well an agent answers
+- [Teams](teams.md): agents that help each other, also on other computers
+- [Code execution](code-execution.md): let a model run Python in a Docker sandbox
+- [How it is built](design.md): all layers and providers, and your own code before and after each call
+
+All [examples](../examples) are short programs to run and change.

@@ -80,7 +80,8 @@ def read_document(
         return Contents(_READERS.get(kind, text.read_text)(data))
     except ImportError as exc:
         raise MissingDependencyError(
-            f"reading {kind} files needs the 'documents' extra: pip install 'agentcrux[documents]'"
+            f"reading {kind} files needs the 'documents' extra: "
+            'pip install "agentcrux[documents]"'
         ) from exc
     except AgentCruxError:
         raise

@@ -42,6 +42,6 @@ def get_llm_provider(
         module = import_module(f".{name}_provider", __package__)
     except ImportError as exc:
         raise MissingDependencyError(
-            f"llm.provider={name!r} needs the {name!r} extra: pip install 'agentcrux[{name}]'"
+            f'llm.provider={name!r} needs the {name!r} extra: pip install "agentcrux[{name}]"'
         ) from exc
     return getattr(module, _VENDORS[name])(config, observability=observability, metrics=metrics)

@@ -1,20 +1,6 @@
-"""An agent with one tool, and telemetry. Run: python examples/quickstart.py"""
+"""An agent with one tool. Needs Ollama; see the README."""
 
-from agentcrux import (
-    MetricsLayerConfig,
-    ObservabilityLayerConfig,
-    ToolCall,
-    get_metrics_provider,
-    get_observability_provider,
-    run_tools,
-    tool,
-)
-from agentcrux.llm import MockLLMProvider
-
-telemetry = {
-    "observability": get_observability_provider(ObservabilityLayerConfig(provider="stdlib")),
-    "metrics": get_metrics_provider(MetricsLayerConfig(provider="in_memory")),
-}
+from agentcrux import LLMLayerConfig, get_llm_provider, run_tools, tool
 
 
 @tool
@@ -23,10 +9,8 @@ def get_weather(city: str) -> str:
     return "8 degrees and raining"
 
 
-# A scripted model, so this runs without an API key.
-lookup = ToolCall(id="1", name="get_weather", arguments={"city": "Oslo"})
-llm = MockLLMProvider(replies=[lookup, "Yes, it's raining in Oslo."], **telemetry)
-
-run = run_tools(llm, "Do I need an umbrella in Oslo?", [get_weather], **telemetry)
+llm = get_llm_provider(
+    LLMLayerConfig(provider="openai", model="qwen3:1.7b", base_url="http://localhost:11434/v1")
+)
+run = run_tools(llm, "Do I need an umbrella in Oslo?", [get_weather])
 print(run.text)
-print(telemetry["metrics"].snapshot()["counters"])

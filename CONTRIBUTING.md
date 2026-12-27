@@ -61,7 +61,7 @@ it needs a package. Check that the package's license allows use in an Apache-2.0
 ## Making a pull request
 
 1. Add tests. A fix needs one that fails without it.
-2. Update the [guide](python/README.md) if people will notice the change.
+2. Update the [guide](python/docs/README.md) if people will notice the change.
 3. Write comments for somebody new to the code: say why, not what.
 4. Run what the build runs, in the `python` folder:
 

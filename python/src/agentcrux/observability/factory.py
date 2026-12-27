@@ -26,7 +26,7 @@ def get_observability_provider(
     config = config or ObservabilityLayerConfig()
     if config.provider == "otel" and "otel" not in _REGISTRY:
         raise MissingDependencyError(
-            "observability.provider='otel' needs the 'otel' extra: pip install 'agentcrux[otel]'"
+            "observability.provider='otel' needs the 'otel' extra: pip install \"agentcrux[otel]\""
         )
     provider_cls = _REGISTRY.get(config.provider)
     if provider_cls is None:

@@ -45,6 +45,11 @@ def connect(
 
 
 def to_error(exc: openai.OpenAIError) -> LLMError:
+    if isinstance(exc, openai.APIConnectionError) and not isinstance(exc, openai.APITimeoutError):
+        url = exc.request.url  # only a part of it, as the rest could hold a password
+        address = f"{url.scheme}://{url.host}{f':{url.port}' if url.port else ''}"
+        hint = " Is the server running?" if url.host in ("localhost", "127.0.0.1", "::1") else ""
+        return LLMUnavailableError(f"openai: couldn't connect to {address}.{hint}")
     # A plain APIError is a failure reported in the middle of a stream.
     if isinstance(exc, openai.APIConnectionError) or type(exc) is openai.APIError:
         return LLMUnavailableError(f"openai: {exc}")

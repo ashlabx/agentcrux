@@ -146,7 +146,7 @@ def test_importing_agentcrux_loads_no_vendor_sdk():
 
 
 @pytest.mark.parametrize(
-    "name", ["chat", "mcp_tools", "quickstart", "telemetry", "tool_use", "team", "evaluate_agent"]
+    "name", ["chat", "mcp_tools", "watch_agent", "telemetry", "tool_use", "team", "evaluate_agent"]
 )
 def test_offline_examples_run(name):
     example = Path(__file__).parent.parent / "examples" / f"{name}.py"
@@ -157,9 +157,15 @@ def test_offline_examples_run(name):
     assert result.stdout.strip()
 
 
-def test_the_readme_quickstart_matches_the_example():
-    root = Path(__file__).parent.parent
-    readme = (root / "README.md").read_text(encoding="utf-8")
-    example = (root / "examples" / "quickstart.py").read_text(encoding="utf-8")
-    code = readme.split("```python\n", 1)[1].split("```", 1)[0]
-    assert code == example.split("\n\n", 1)[1]
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        ("http://localhost:9/v1", "couldn't connect to http://localhost:9. Is the server running?"),
+        ("http://me:s3cret@nowhere.invalid/v1", "couldn't connect to http://nowhere.invalid."),
+    ],
+)
+def test_a_server_that_cannot_be_reached_is_named(url, message):
+    config = LLMLayerConfig(provider="openai", model="m", base_url=url, max_retries=0)
+    with pytest.raises(LLMUnavailableError) as caught:
+        get_llm_provider(config).complete("hi")
+    assert str(caught.value) == f"openai: {message}"

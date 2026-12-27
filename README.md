@@ -11,25 +11,22 @@ call, token and cost can be recorded, with no extra service to run.
 > **Early version.** It works, but updates may change how things are used, so your code may need
 > small changes when you upgrade.
 
-## Try it
+## Start here
 
-This agent runs entirely on your computer, with a model in [Ollama](https://ollama.com). It needs
-Python 3.11 or later, and no API key.
+This agent runs entirely on your computer. You need Python 3.11 or later and
+[Ollama](https://ollama.com), but no account or API key.
+
+**1. Install agentcrux, and download a small model** (1.4 GB):
 
 ```sh
-pip install 'agentcrux[openai]'   # Ollama speaks OpenAI's API
+pip install "agentcrux[openai]"   # Ollama speaks OpenAI's API
 ollama pull qwen3:1.7b
 ```
 
+**2. Save this as `first.py`:**
+
 ```python
-from agentcrux import (
-    LLMLayerConfig,
-    MetricsLayerConfig,
-    get_llm_provider,
-    get_metrics_provider,
-    run_tools,
-    tool,
-)
+from agentcrux import LLMLayerConfig, get_llm_provider, run_tools, tool
 
 
 @tool
@@ -38,20 +35,51 @@ def get_weather(city: str) -> str:
     return "8 degrees and raining"
 
 
-metrics = get_metrics_provider(MetricsLayerConfig(provider="in_memory"))
 llm = get_llm_provider(
-    LLMLayerConfig(provider="openai", model="qwen3:1.7b", base_url="http://localhost:11434/v1"),
-    metrics=metrics,
+    LLMLayerConfig(provider="openai", model="qwen3:1.7b", base_url="http://localhost:11434/v1")
 )
-
-run = run_tools(llm, "Do I need an umbrella in Oslo?", [get_weather], metrics=metrics)
+run = run_tools(llm, "Do I need an umbrella in Oslo?", [get_weather])
 print(run.text)
-print(metrics.snapshot()["counters"])
 ```
 
-To use Claude instead, install `agentcrux[anthropic]`, set `ANTHROPIC_API_KEY` and change the
-config to `LLMLayerConfig(provider="anthropic", model="claude-opus-5-6")`. The rest stays the
-same.
+**3. Run it** with `python first.py`. It can take up to a minute, and prints something like:
+
+```text
+Yes, it's 8 degrees and raining in Oslo, so take an umbrella.
+```
+
+The model asked for `get_weather`, agentcrux ran it, and the model answered from the result.
+
+**Next:** [build an assistant](python/docs/first-assistant.md) that answers from your own files, in about
+ten minutes.
+
+### If it doesn't work
+
+| Message | What to do |
+| --- | --- |
+| `couldn't connect to http://localhost:11434` | Start the Ollama app, or run `ollama serve` |
+| `model 'qwen3:1.7b' not found` | Run `ollama pull qwen3:1.7b` |
+| `needs the 'openai' extra` | Install it as in step 1, with the part in brackets |
+| `environment variable '...' is not set` | Set your API key, as below |
+
+### Other models
+
+Install the extra, and change the `llm = ...` line. The rest stays the same.
+
+| Model | Install | Config |
+| --- | --- | --- |
+| Claude | `agentcrux[anthropic]` | `LLMLayerConfig(provider="anthropic", model="claude-opus-5-6")` |
+| OpenAI | `agentcrux[openai]` | `LLMLayerConfig(provider="openai", model="...")` |
+| Gemini | `agentcrux[gemini]` | `LLMLayerConfig(provider="gemini", model="...")` |
+| Amazon Bedrock | `agentcrux[bedrock]` | `LLMLayerConfig(provider="bedrock", model="...")` |
+
+These cost money, and need credentials. For Claude:
+
+```sh
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+For OpenAI, set `OPENAI_API_KEY`. The [models page](python/docs/models.md) has the others.
 
 ## What's in it
 
@@ -59,20 +87,20 @@ Use only the parts you need. Each one works on its own.
 
 | | |
 | --- | --- |
-| [**Models**](python/README.md#talking-to-a-model) | Claude, OpenAI, Gemini, Amazon Bedrock and [local models](python/README.md#local-models), with streaming, structured output and fallbacks |
-| [**Tools**](python/README.md#giving-a-model-tools) | Python functions and MCP servers, with approval for the risky ones |
-| [**Teams**](python/README.md#agents-that-help-each-other) | Agents that give work to other agents, in your program or [on other computers](python/README.md#agents-on-other-computers) through A2A |
-| [**Code execution**](python/README.md#code-execution) | Python that a model wrote, run in a Docker sandbox without access to your files or the internet |
-| [**Conversations**](python/README.md#saving-conversations) | Saved chats that can be continued later |
-| [**Long chats**](python/README.md#long-conversations) | Older messages are dropped or summarized to stay within a size |
-| [**Memory**](python/README.md#remembering-across-conversations) | Facts kept from one chat to the next, found by word or by meaning |
-| [**Your documents**](python/README.md#searching-your-documents) | Search PDF, Word, Excel, PowerPoint, web pages, scans and more, and see where each answer came from |
-| [**Evaluation**](python/README.md#testing-how-well-an-agent-answers) | Test how well an agent answers, and compare prompts or models |
-| [**Embeddings**](python/README.md#comparing-texts-by-meaning) | Comparing texts by meaning |
-| [**Observability and metrics**](python/README.md#quickstart) | Logs, timings, tokens and cost, as JSON lines or through OpenTelemetry |
+| [**Models**](python/docs/models.md) | Claude, OpenAI, Gemini, Amazon Bedrock and [local models](python/docs/models.md#local-models), with streaming, structured output and fallbacks |
+| [**Tools**](python/docs/tools.md) | Python functions and MCP servers, with approval for the risky ones |
+| [**Teams**](python/docs/teams.md) | Agents that give work to other agents, in your program or [on other computers](python/docs/teams.md#agents-on-other-computers) through A2A |
+| [**Code execution**](python/docs/code-execution.md) | Python that a model wrote, run in a Docker sandbox without access to your files or the internet |
+| [**Conversations**](python/docs/conversations.md) | Saved chats that can be continued later |
+| [**Long chats**](python/docs/conversations.md#long-conversations) | Older messages are dropped or summarized to stay within a size |
+| [**Memory**](python/docs/memory.md) | Facts kept from one chat to the next, found by word or by meaning |
+| [**Your documents**](python/docs/documents.md) | Search PDF, Word, Excel, PowerPoint, web pages, scans and more, and see where each answer came from |
+| [**Evaluation**](python/docs/evaluation.md) | Test how well an agent answers, and compare prompts or models |
+| [**Embeddings**](python/docs/embeddings.md) | Comparing texts by meaning |
+| [**Observability and metrics**](python/docs/telemetry.md) | Logs, timings, tokens and cost, as JSON lines or through OpenTelemetry |
 
-Chats, memories and the text of your documents are stored in SQLite files on your computer. What you send to a vendor's model
-goes to that vendor.
+Chats, memories and the text of your documents are stored in SQLite files on your computer. What you
+send to a vendor's model goes to that vendor.
 
 **Tested for real:** Claude, and local models in Ollama. OpenAI, Gemini and Bedrock have so far
 only been tested with their SDKs against a local fake server. If you try one,
@@ -80,7 +108,8 @@ only been tested with their SDKs against a local fake server. If you try one,
 
 ## Learn more
 
-- [Guide](python/README.md): how each part works
+- [Build your first assistant](python/docs/first-assistant.md)
+- [Guide](python/docs/README.md): a page for each part
 - [Examples](python/examples): short programs to run and change
 - [Releases](https://github.com/ashlabx/agentcrux/releases): what changed
 - [Contributing](CONTRIBUTING.md): how to report a problem or send a change

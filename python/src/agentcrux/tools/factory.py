@@ -26,7 +26,7 @@ def get_tool_provider(config: ToolsLayerConfig | None = None) -> ToolProvider:
         module = import_module(f".{name}_provider", __package__)
     except ImportError as exc:
         raise MissingDependencyError(
-            f"tools.provider={name!r} needs the {name!r} extra: pip install 'agentcrux[{name}]'"
+            f'tools.provider={name!r} needs the {name!r} extra: pip install "agentcrux[{name}]"'
         ) from exc
     try:
         return getattr(module, _PROVIDERS[name])(**config.extra)
