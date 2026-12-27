@@ -235,3 +235,57 @@ def test_misspelled_tool_names_are_reported():
     with get_tool_provider(config) as tools:
         with pytest.raises(ConfigError, match="no tools named: ad"):
             tools.list_tools()
+
+
+class Failing:
+    """A client that can't connect, and finds out at once."""
+
+    async def __aenter__(self):
+        raise OSError("no such server")
+
+    async def __aexit__(self, *exc_info): ...
+
+
+def test_an_instant_failure_reaches_every_waiting_request(monkeypatch):
+    tools = McpToolProvider(command=["x"])
+    monkeypatch.setattr(tools, "_open_client", Failing)
+
+    async def main():
+        requests = [tools.alist_tools() for _ in range(10)]
+        async with asyncio.timeout(20):
+            return await asyncio.gather(*requests, return_exceptions=True)
+
+    for _ in range(50):
+        for error in asyncio.run(main()):
+            assert isinstance(error, ToolConnectionError) and "no such server" in str(error)
+
+
+def test_closing_during_a_request_ends_it():
+    with McpToolProvider(command=COMMAND, only=["slow"]) as tools:
+        tools.list_tools()
+
+        async def main():
+            running = asyncio.create_task(tools.acall_tool("slow", {}))
+            await asyncio.sleep(0.3)
+            await asyncio.to_thread(tools.close)
+            async with asyncio.timeout(5):
+                await running
+
+        with pytest.raises(ToolConnectionError):
+            asyncio.run(main())
+
+
+def test_closing_while_connecting_does_not_wait():
+    command = [sys.executable, "-c", "import time; time.sleep(30)"]
+    tools = McpToolProvider(command=command)
+
+    async def main():
+        running = asyncio.create_task(tools.alist_tools())
+        await asyncio.sleep(0.3)
+        await asyncio.to_thread(tools.close)
+        await running
+
+    start = time.perf_counter()
+    with pytest.raises(ToolConnectionError, match="closed"):
+        asyncio.run(main())
+    assert time.perf_counter() - start < 8

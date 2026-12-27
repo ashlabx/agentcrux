@@ -16,7 +16,7 @@ import re
 import threading
 import weakref
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
-from concurrent.futures import CancelledError, Future
+from concurrent.futures import Future
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -88,7 +88,7 @@ class McpToolProvider(ToolProvider):
     # --- the ToolProvider interface
 
     def list_tools(self) -> list[Tool]:
-        return _wait(self._submit(self._list))
+        return self._submit(self._list).result()
 
     async def alist_tools(self) -> list[Tool]:
         return await asyncio.wrap_future(self._submit(self._list))
@@ -117,7 +117,7 @@ class McpToolProvider(ToolProvider):
     def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         if name not in self._tools:
             return ToolResult(output=f"There is no tool named {name!r}.", error="unknown_tool")
-        return _wait(self._submit(lambda client: self._call(client, name, arguments)))
+        return self._submit(lambda client: self._call(client, name, arguments)).result()
 
     async def acall_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         if name not in self._tools:
@@ -171,29 +171,17 @@ class McpToolProvider(ToolProvider):
 
     def _submit(self, request: Callable[[Client], Awaitable[Any]]) -> "Future[Any]":
         with self._lock:
-            if self._connection is None or self._connection.ended:
-                self._connection = _Connection(self._open_client(), self._connect_timeout)
+            running = self._connection and self._connection.submit(request)
+            if not running:
+                self._connection = _Connection(
+                    self._open_client(), self._label, self._connect_timeout
+                )
                 # Closes it if this provider is forgotten, or the program ends.
                 weakref.finalize(self, self._connection.close)
-            connection = self._connection
-
-        async def run() -> Any:
-            try:
-                client = await asyncio.wrap_future(connection.client)
-            except Exception as exc:
-                raise ToolConnectionError(
-                    f"couldn't connect to the MCP server {self._label}: {_reason(exc)}"
-                ) from exc
-            try:
-                return await request(client)
-            except (ConnectionClosedError, SessionNotFoundError) as exc:
-                connection.stop.set()
-                raise ToolConnectionError(
-                    f"lost the connection to the MCP server {self._label}. "
-                    "It may have acted on the request."
-                ) from exc
-
-        return asyncio.run_coroutine_threadsafe(run(), connection.loop)
+                running = self._connection.submit(request)
+                # Only now, as a connection can fail before a request gets to it.
+                self._connection.start()
+            return running
 
     def _open_client(self) -> AbstractAsyncContextManager[Client]:
         if self._url is None:
@@ -227,41 +215,88 @@ class _Connection:
     """Runs a client in a thread with its own event loop, so that both sync and
     async callers, from any loop, can share it."""
 
-    def __init__(self, client: AbstractAsyncContextManager[Client], timeout: float) -> None:
-        self.client: Future[Client] = Future()
-        self.stop = asyncio.Event()
-        self.loop = asyncio.new_event_loop()
-        self._manager = client
+    def __init__(
+        self, manager: AbstractAsyncContextManager[Client], label: str, timeout: float
+    ) -> None:
+        self._manager = manager
+        self._label = label
         self._timeout = timeout
+        self._client: Future[Client] = Future()
+        self._loop = asyncio.new_event_loop()
+        self._stop = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self._lock = threading.Lock()
+        self._ended = False
         self._thread = threading.Thread(target=self._run, name="agentcrux-mcp", daemon=True)
+
+    def start(self) -> None:
         self._thread.start()
 
-    @property
-    def ended(self) -> bool:
-        return self.stop.is_set() or not self._thread.is_alive()
+    def submit(self, request: Callable[[Client], Awaitable[Any]]) -> "Future[Any] | None":
+        """Start a request, or return None if the connection is ending."""
+        with self._lock:
+            if self._ended or self._stop.is_set():
+                return None
+            return asyncio.run_coroutine_threadsafe(self._request(request), self._loop)
+
+    def close(self) -> None:
+        with self._lock:
+            if not self._ended:
+                self._loop.call_soon_threadsafe(self._end)
+        self._thread.join(timeout=10)
+
+    # --- the rest runs in the connection's thread
 
     def _run(self) -> None:
-        with asyncio.Runner(loop_factory=lambda: self.loop) as runner:
+        with asyncio.Runner(loop_factory=lambda: self._loop) as runner:
             runner.run(self._hold())
 
     async def _hold(self) -> None:
+        self._task = asyncio.current_task()
         # The client must be closed by the task that opened it, so one task does both.
         try:
             async with asyncio.timeout(self._timeout) as limit, self._manager as client:
                 limit.reschedule(None)
-                self.client.set_result(client)
-                await self.stop.wait()
+                self._client.set_result(client)
+                await self._stop.wait()
+        except asyncio.CancelledError:
+            self._fail(ConnectionError("it was closed"))
         except Exception as exc:
-            if not self.client.done():
-                self.client.set_exception(exc)
-                await asyncio.sleep(0)  # lets waiting requests see the error
-        finally:
-            self.stop.set()
+            self._fail(exc)
+        with self._lock:
+            self._ended = True
+        # Every request submitted so far must get its answer before the loop goes away.
+        # Its task may not have started yet, but does so ahead of this one.
+        await asyncio.sleep(0)
+        if waiting := asyncio.all_tasks() - {self._task}:
+            await asyncio.wait(waiting, timeout=1)
 
-    def close(self) -> None:
-        if self._thread.is_alive():
-            self.loop.call_soon_threadsafe(self.stop.set)
-            self._thread.join(timeout=10)
+    def _fail(self, exc: Exception) -> None:
+        if not self._client.done():
+            self._client.set_exception(exc)
+
+    def _end(self) -> None:
+        self._stop.set()
+        if self._task and not self._client.done():  # still connecting
+            self._task.cancel()
+
+    async def _request(self, request: Callable[[Client], Awaitable[Any]]) -> Any:
+        try:
+            client = await asyncio.shield(asyncio.wrap_future(self._client))
+        except Exception as exc:
+            raise ToolConnectionError(
+                f"couldn't connect to the MCP server {self._label}: {_reason(exc)}"
+            ) from exc
+        try:
+            return await request(client)
+        except (ConnectionClosedError, SessionNotFoundError, asyncio.CancelledError) as exc:
+            if isinstance(exc, asyncio.CancelledError) and not self._ended:
+                raise  # the caller gave up on this request
+            self._end()
+            raise ToolConnectionError(
+                f"lost the connection to the MCP server {self._label}. "
+                "It may have acted on the request."
+            ) from exc
 
 
 @asynccontextmanager
@@ -270,13 +305,6 @@ async def _http_client(url: str, headers: dict[str, str]) -> AsyncIterator[Clien
         transport = streamable_http_client(url, http_client=http, keep_open_on_network_error=True)
         async with Client(transport) as client:
             yield client
-
-
-def _wait(running: "Future[Any]") -> Any:
-    try:
-        return running.result()
-    except CancelledError as exc:
-        raise ToolConnectionError("the MCP connection was closed during a request") from exc
 
 
 def _reason(exc: BaseException) -> str:
