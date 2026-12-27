@@ -1,5 +1,6 @@
 """Configuration for each layer: which provider to use, and its settings."""
 
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -78,3 +79,13 @@ class ToolsLayerConfig(BaseModel):
     provider: str = "local"
     extra: dict[str, Any] = Field(default_factory=dict)
     """The provider's own arguments; see its class."""
+
+
+class ConversationsLayerConfig(BaseModel):
+    """Settings for storing conversations."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = "sqlite"
+    path: str | Path = "conversations.db"
+    """For provider="sqlite": the file, which is created if need be."""

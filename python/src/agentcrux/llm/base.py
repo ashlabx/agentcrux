@@ -1,11 +1,12 @@
 """The LLM interface: messages in, a response or a stream out."""
 
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Iterator, Sequence
+from base64 import b64decode, b64encode
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 from ..errors import LLMRequestError
 
@@ -31,8 +32,21 @@ class ToolCall(BaseModel):
 class Image(BaseModel):
     """An image to send with a user message."""
 
+    model_config = ConfigDict(ser_json_bytes="base64", val_json_bytes="base64")
+
     media_type: Literal["image/png", "image/jpeg", "image/gif", "image/webp"]
     data: bytes
+
+
+_BYTES = "$bytes"
+
+
+def _map_nested(value: Any, change: Callable[[Any], Any]) -> Any:
+    if isinstance(value, dict):
+        value = {key: _map_nested(item, change) for key, item in value.items()}
+    elif isinstance(value, list):
+        value = [_map_nested(item, change) for item in value]
+    return change(value)
 
 
 class NativeContent(BaseModel):
@@ -41,6 +55,28 @@ class NativeContent(BaseModel):
 
     provider: str
     content: Any
+
+    # JSON has no bytes, so they are marked to be turned back when it is read.
+    @field_serializer("content", when_used="json")
+    def _write_bytes(self, content: Any) -> Any:
+        return _map_nested(
+            content,
+            lambda value: (
+                {_BYTES: b64encode(value).decode()} if isinstance(value, bytes) else value
+            ),
+        )
+
+    @field_validator("content")
+    @classmethod
+    def _read_bytes(cls, content: Any) -> Any:
+        return _map_nested(
+            content,
+            lambda value: (
+                b64decode(value[_BYTES])
+                if isinstance(value, dict) and value.keys() == {_BYTES}
+                else value
+            ),
+        )
 
 
 class Message(BaseModel):

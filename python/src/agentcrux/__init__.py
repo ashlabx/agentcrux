@@ -1,15 +1,18 @@
 """Build AI agents locally, with observability and metrics built in."""
 
 from .config import (
+    ConversationsLayerConfig,
     LLMLayerConfig,
     MetricsLayerConfig,
     ObservabilityLayerConfig,
     Pricing,
     ToolsLayerConfig,
 )
+from .conversations import Conversation, ConversationProvider, get_conversation_provider
 from .errors import (
     AgentCruxError,
     ConfigError,
+    ConversationConflictError,
     LLMError,
     LLMOutputError,
     LLMRequestError,
@@ -49,6 +52,10 @@ from .tools import (
 )
 
 __all__ = [
+    "Conversation",
+    "ConversationConflictError",
+    "ConversationProvider",
+    "ConversationsLayerConfig",
     "AgentCruxError",
     "ConfigError",
     "Image",
@@ -83,6 +90,7 @@ __all__ = [
     "Usage",
     "arun_tools",
     "astream_tools",
+    "get_conversation_provider",
     "get_llm_provider",
     "get_metrics_provider",
     "get_observability_provider",

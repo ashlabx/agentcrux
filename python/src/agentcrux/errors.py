@@ -59,3 +59,11 @@ class ToolRoundLimitError(AgentCruxError):
     def __init__(self, max_rounds: int, messages: list) -> None:
         super().__init__(f"the model was still asking for tools after {max_rounds} rounds")
         self.messages = messages
+
+
+class ConversationConflictError(AgentCruxError):
+    """A conversation was changed by someone else since it was loaded. Load it
+    again, and repeat what you were doing."""
+
+    def __init__(self, id: str) -> None:
+        super().__init__(f"conversation {id!r} has changed since it was loaded")

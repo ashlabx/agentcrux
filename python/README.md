@@ -68,6 +68,7 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | `observability`: events and timed spans | `noop` (default), `stdlib`, `otel` |
 | `llm`: chat, tools, streaming, structured output | `anthropic`, `openai`, `gemini`, `bedrock`, `fallback`, `mock` |
 | `tools`: running functions for a model | `local`, `mcp`, `mock` |
+| `conversations`: chats that can be continued later | `sqlite` (default), `in_memory` |
 | `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
 
 Anthropic has been tried against the live service. OpenAI, Gemini and Bedrock have so far only
@@ -207,6 +208,30 @@ For a server that is already running, use `url=` and `headers=` instead of `comm
 
 Examples: [`quickstart.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/quickstart.py), [`mcp_tools.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/mcp_tools.py), [`chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/chat.py), [`tool_use.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/tool_use.py),
 [`fallback.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/fallback.py).
+
+## Saving conversations
+
+```python
+from agentcrux import Message, get_conversation_provider
+
+chats = get_conversation_provider()  # a SQLite file, conversations.db in the current folder
+
+chat = chats.load("trip")  # empty the first time
+run = run_tools(llm, [*chat.messages, Message.user("And on Sunday?")], [get_weather])
+chats.save(chat, run.messages)
+```
+
+- **Another file:** `ConversationsLayerConfig(path="~/chats.db")`.
+- **Two programs at once:** if someone else saved the chat after you loaded it, `save()` raises
+  `ConversationConflictError` and changes nothing. Load it again and retry.
+- **Finding and deleting:** `recent()` lists the latest chats, and `delete(id)` removes one.
+- **Async:** `aload()`, `asave()`, `arecent()` and `adelete()`.
+- **Privacy:** the file holds everything in the chat, tool results included, and isn't
+  encrypted. Keep it out of version control.
+- **Users:** any text can be an id, and nothing checks who asks for it. If your app has users,
+  make sure they can only name their own chats.
+
+Example: [`saved_chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/saved_chat.py).
 
 ## Design
 
