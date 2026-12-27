@@ -287,6 +287,33 @@ run = run_tools(llm, "How tall is Everest?", memory_tools(memory), approve=appro
 - **Users:** nothing separates one person's memories from another's. If your app has users, give
   each their own file.
 
+### Suggesting what to remember
+
+During a chat, a model can miss facts that are mentioned in passing. `suggest_memories()` reads
+the chat afterwards and suggests what to keep. It saves nothing itself:
+
+```python
+from agentcrux import suggest_memories
+
+for found in suggest_memories(llm, run.messages, memory):
+    if input(f"Remember {found.text!r}? ") == "y":
+        memory.add(found.text)
+        if found.replaces:  # a memory that this one makes out of date
+            memory.delete(found.replaces.id)
+```
+
+- **Only what the user said counts,** not tool results or the model's own words. Each suggestion
+  has a `quote` from the user, and any whose quote isn't in the chat is dropped.
+- **Check them before saving.** The model can still misread a quote, or take text that the user
+  pasted for their own words.
+- **Use a capable model.** In a small test, Claude Opus 5.6 found every fact and nothing wrong. A
+  very small local model also suggested things that weren't facts about the user.
+- **It costs at least one more call,** and a long chat takes several. `max_tokens` sets how much
+  is read at a time.
+- **Async:** `asuggest_memories()`.
+
+Example: [`suggest_memories.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/suggest_memories.py).
+
 ### Searching by meaning
 
 With an [embedding model](#comparing-texts-by-meaning), "metres or feet?" finds "Sam prefers

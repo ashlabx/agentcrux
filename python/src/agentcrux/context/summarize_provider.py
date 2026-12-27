@@ -5,11 +5,11 @@ details. If it can't be written, the error is raised and nothing is trimmed.
 """
 
 import json
-from collections.abc import Generator, Iterator
+from collections.abc import Generator
 
 from ..errors import ConfigError, LLMOutputError
 from ..llm import LLMResponse, Message
-from .base import ContextProvider, text_tokens
+from .base import ContextProvider, split_texts, text_tokens
 
 _SYSTEM = """\
 You shorten the earlier part of a conversation between a user and an AI agent. The agent will \
@@ -43,8 +43,10 @@ class SummarizeContextProvider(ContextProvider):
         system = _SYSTEM.format(words=max(self.summary_tokens // 3, 20))
         # A long saved chat may not fit in one request, so it is taken in pieces.
         room = self.max_tokens - self.summary_tokens - text_tokens(system)
-        for piece in _pieces(messages, max(room, self.max_tokens // 2)):
-            prompt = f"<conversation>\n{piece}\n</conversation>\n\nWrite the summary."
+        texts = map(_to_text, messages)
+        for part in split_texts(texts, max(room, self.max_tokens // 2)):
+            conversation = "\n\n".join(part)
+            prompt = f"<conversation>\n{conversation}\n</conversation>\n\nWrite the summary."
             if summary:
                 prompt = f"<summary_so_far>\n{summary}\n</summary_so_far>\n\n{prompt}"
             reply = yield system, prompt
@@ -54,24 +56,6 @@ class SummarizeContextProvider(ContextProvider):
                     f"no usable summary of older messages: it ended with {reply.stop_reason!r}"
                 )
         return summary
-
-
-def _pieces(messages: list[Message], max_tokens: int) -> Iterator[str]:
-    """The conversation as text, in pieces of about `max_tokens`."""
-    piece: list[str] = []
-    size = 0
-    for message in messages:
-        text = _to_text(message)
-        # No text takes much more than a token per character.
-        for part in (text[i : i + max_tokens] for i in range(0, len(text), max_tokens)):
-            length = text_tokens(part)
-            if piece and size + length > max_tokens:
-                yield "\n\n".join(piece)
-                piece, size = [], 0
-            piece.append(part)
-            size += length
-    if piece:
-        yield "\n\n".join(piece)
 
 
 def _to_text(message: Message) -> str:

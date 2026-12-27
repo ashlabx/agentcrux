@@ -8,7 +8,7 @@ the mark is saved with the messages, a trim happens once, not on every call.
 import json
 import string
 from abc import ABC, abstractmethod
-from collections.abc import Generator, Iterator, Sequence
+from collections.abc import Generator, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
@@ -45,6 +45,23 @@ def message_tokens(message: Message) -> int:
     if message.native is not None:
         size = max(size, text_tokens(message.native.model_dump_json()))
     return size + _MESSAGE_TOKENS + _IMAGE_TOKENS * len(message.images)
+
+
+def split_texts(texts: Iterable[str], max_tokens: int) -> Iterator[list[str]]:
+    """Group texts into parts of about `max_tokens`. A text longer than that is split."""
+    part: list[str] = []
+    size = 0
+    for text in texts:
+        # No text takes much more than a token per character.
+        for piece in (text[i : i + max_tokens] for i in range(0, len(text), max_tokens)):
+            length = text_tokens(piece)
+            if part and size + length > max_tokens:
+                yield part
+                part, size = [], 0
+            part.append(piece)
+            size += length
+    if part:
+        yield part
 
 
 @dataclass(frozen=True)

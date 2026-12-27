@@ -41,7 +41,15 @@ from .llm import (
     Usage,
     get_llm_provider,
 )
-from .memory import Memory, MemoryProvider, get_memory_provider, memory_tools
+from .memory import (
+    Memory,
+    MemoryProvider,
+    SuggestedMemory,
+    asuggest_memories,
+    get_memory_provider,
+    memory_tools,
+    suggest_memories,
+)
 from .metrics import MetricsProvider, get_metrics_provider
 from .observability import ObservabilityProvider, get_observability_provider
 from .tools import (
@@ -89,6 +97,7 @@ __all__ = [
     "ObservabilityProvider",
     "Pricing",
     "StreamEvent",
+    "SuggestedMemory",
     "Tool",
     "ToolBlocked",
     "ToolCall",
@@ -104,6 +113,7 @@ __all__ = [
     "Usage",
     "arun_tools",
     "astream_tools",
+    "asuggest_memories",
     "get_context_provider",
     "get_conversation_provider",
     "get_embedding_provider",
@@ -116,5 +126,6 @@ __all__ = [
     "run_tools",
     "similarity",
     "stream_tools",
+    "suggest_memories",
     "tool",
 ]
