@@ -292,7 +292,11 @@ def test_telemetry():
 
 
 def test_docker_is_missing(monkeypatch):
-    monkeypatch.setenv("PATH", "")
+    def missing(*args, **options):
+        raise FileNotFoundError("docker")
+
+    # An empty PATH isn't enough, as Windows also looks in its own folders.
+    monkeypatch.setattr(docker_provider.subprocess, "Popen", missing)
     with pytest.raises(SandboxError, match="isn't installed"):
         get_code_execution_provider()
     with pytest.raises(SandboxError, match="couldn't start"):
