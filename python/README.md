@@ -5,10 +5,8 @@ metrics built in. Status: pre-alpha.
 
 ## Quickstart
 
-It isn't on PyPI yet, so install it from a copy of this repository:
-
 ```sh
-pip install ./python
+pip install agentcrux
 ```
 
 An agent with one tool, that records what it does:
@@ -61,7 +59,7 @@ For a real model, replace `MockLLMProvider(...)` with
 
 **Telemetry is off until you pass it in**, and what's sent to and from the model is left out
 unless you ask for it. To send it to an OpenTelemetry backend instead, use `provider="otel"` and
-the `otel` extra. To record your own steps, see [`telemetry.py`](examples/telemetry.py).
+the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/telemetry.py).
 
 ## Layers
 
@@ -207,8 +205,8 @@ For a server that is already running, use `url=` and `headers=` instead of `comm
   `PATH`. Pass what it needs with `env={...}`.
 - **Text only:** images and other files in results are mentioned to the model, but not shown.
 
-Examples: [`quickstart.py`](examples/quickstart.py), [`mcp_tools.py`](examples/mcp_tools.py), [`chat.py`](examples/chat.py), [`tool_use.py`](examples/tool_use.py),
-[`fallback.py`](examples/fallback.py).
+Examples: [`quickstart.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/quickstart.py), [`mcp_tools.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/mcp_tools.py), [`chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/chat.py), [`tool_use.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/tool_use.py),
+[`fallback.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/fallback.py).
 
 ## Design
 
@@ -238,4 +236,4 @@ python3 -m venv .venv
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](https://github.com/ashlabx/agentcrux/blob/main/python/LICENSE)
