@@ -135,6 +135,16 @@ class ConversationsLayerConfig(BaseModel):
     """For provider="sqlite": the file, which is created if need be."""
 
 
+class JudgeLayerConfig(BaseModel):
+    """Settings for judging answers in an evaluation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = "llm"
+    llm: LLMLayerConfig | None = None
+    """For provider="llm": the model that judges."""
+
+
 class KnowledgeLayerConfig(BaseModel):
     """Settings for searching documents."""
 

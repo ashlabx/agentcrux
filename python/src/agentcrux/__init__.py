@@ -12,6 +12,7 @@ from .config import (
     ContextLayerConfig,
     ConversationsLayerConfig,
     EmbeddingLayerConfig,
+    JudgeLayerConfig,
     KnowledgeLayerConfig,
     LLMLayerConfig,
     MemoryLayerConfig,
@@ -40,6 +41,15 @@ from .errors import (
     ToolRoundLimitError,
     UnknownProviderError,
     UnsafeTelemetryKeyError,
+)
+from .evaluation import (
+    Case,
+    JudgeProvider,
+    Report,
+    aevaluate,
+    compare,
+    evaluate,
+    get_judge_provider,
 )
 from .knowledge import KnowledgeProvider, Passage, get_knowledge_provider, knowledge_tools
 from .llm import (
@@ -80,6 +90,7 @@ from .tools import (
 
 __all__ = [
     "Call",
+    "Case",
     "CodeExecutionLayerConfig",
     "CodeExecutionProvider",
     "CodeResult",
@@ -99,6 +110,8 @@ __all__ = [
     "EmbeddingProvider",
     "Embeddings",
     "Image",
+    "JudgeLayerConfig",
+    "JudgeProvider",
     "KnowledgeLayerConfig",
     "KnowledgeProvider",
     "LLMError",
@@ -120,6 +133,7 @@ __all__ = [
     "ObservabilityProvider",
     "Passage",
     "Pricing",
+    "Report",
     "StreamEvent",
     "SuggestedMemory",
     "Tool",
@@ -135,11 +149,15 @@ __all__ = [
     "UnknownProviderError",
     "UnsafeTelemetryKeyError",
     "Usage",
+    "aevaluate",
     "agent_tool",
     "arun_tools",
     "astream_tools",
     "asuggest_memories",
+    "compare",
+    "evaluate",
     "get_context_provider",
+    "get_judge_provider",
     "get_conversation_provider",
     "get_embedding_provider",
     "get_knowledge_provider",

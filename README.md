@@ -67,6 +67,7 @@ Use only the parts you need. Each one works on its own.
 | [**Long chats**](python/README.md#long-conversations) | Older messages are dropped or summarized to stay within a size |
 | [**Memory**](python/README.md#remembering-across-conversations) | Facts kept from one chat to the next, found by word or by meaning |
 | [**Your documents**](python/README.md#searching-your-documents) | Search PDF, Word, Excel, PowerPoint, web pages, scans and more, and see where each answer came from |
+| [**Evaluation**](python/README.md#testing-how-well-an-agent-answers) | Test how well an agent answers, and compare prompts or models |
 | [**Embeddings**](python/README.md#comparing-texts-by-meaning) | Comparing texts by meaning |
 | [**Observability and metrics**](python/README.md#quickstart) | Logs, timings, tokens and cost, as JSON lines or through OpenTelemetry |
 

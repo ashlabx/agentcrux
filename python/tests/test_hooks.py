@@ -23,6 +23,7 @@ from agentcrux.embedding import (
     HookedEmbeddingProvider,
     MockEmbeddingProvider,
 )
+from agentcrux.evaluation import HookedJudgeProvider, JudgeProvider, MockJudgeProvider
 from agentcrux.knowledge import HookedKnowledgeProvider, KnowledgeProvider, Section
 from agentcrux.memory import HookedMemoryProvider, MemoryProvider
 
@@ -68,6 +69,7 @@ def _calls(path):
         (HookedKnowledgeProvider, knowledge(), "sources", (), {}),
         (HookedKnowledgeProvider, knowledge(), "remove", ("a",), {}),
         (HookedEmbeddingProvider, MockEmbeddingProvider(), "embed", (["a"],), {"query": True}),
+        (HookedJudgeProvider, MockJudgeProvider(), "judge", ("q", "a", "r"), {}),
     ]
 
 
@@ -92,6 +94,7 @@ def test_every_method_runs_the_hooks(tmp_path):
         (ConversationProvider, HookedConversationProvider),
         (KnowledgeProvider, HookedKnowledgeProvider),
         (EmbeddingProvider, HookedEmbeddingProvider),
+        (JudgeProvider, HookedJudgeProvider),
     ],
 )
 def test_no_method_is_forgotten(base, hooked):
