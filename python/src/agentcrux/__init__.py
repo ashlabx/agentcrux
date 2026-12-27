@@ -4,6 +4,7 @@ from .config import (
     ContextLayerConfig,
     ConversationsLayerConfig,
     LLMLayerConfig,
+    MemoryLayerConfig,
     MetricsLayerConfig,
     ObservabilityLayerConfig,
     Pricing,
@@ -38,6 +39,7 @@ from .llm import (
     Usage,
     get_llm_provider,
 )
+from .memory import Memory, MemoryProvider, get_memory_provider, memory_tools
 from .metrics import MetricsProvider, get_metrics_provider
 from .observability import ObservabilityProvider, get_observability_provider
 from .tools import (
@@ -70,6 +72,9 @@ __all__ = [
     "LLMRequestError",
     "LLMResponse",
     "LLMUnavailableError",
+    "Memory",
+    "MemoryLayerConfig",
+    "MemoryProvider",
     "Message",
     "MetricsLayerConfig",
     "MetricsProvider",
@@ -97,9 +102,11 @@ __all__ = [
     "get_context_provider",
     "get_conversation_provider",
     "get_llm_provider",
+    "get_memory_provider",
     "get_metrics_provider",
     "get_observability_provider",
     "get_tool_provider",
+    "memory_tools",
     "run_tools",
     "stream_tools",
     "tool",

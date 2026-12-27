@@ -70,6 +70,7 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | `tools`: running functions for a model | `local`, `mcp`, `mock` |
 | `conversations`: chats that can be continued later | `sqlite` (default), `in_memory` |
 | `context`: keeping long chats within a size | `drop` (default), `summarize` |
+| `memory`: facts kept across chats | `sqlite` (default), `in_memory` |
 | `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
 
 Anthropic has been tried against the live service. OpenAI, Gemini and Bedrock have so far only
@@ -233,6 +234,38 @@ chats.save(chat, run.messages)
   make sure they can only name their own chats.
 
 Example: [`saved_chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/saved_chat.py).
+
+## Remembering across conversations
+
+```python
+from agentcrux import get_memory_provider, memory_tools
+
+memory = get_memory_provider()  # a SQLite file, memories.db in the current folder
+
+memory.add("Sam prefers metric units")
+memory.search("which units?")
+
+# Or let the model do it
+run = run_tools(llm, "How tall is Everest?", memory_tools(memory), approve=approve)
+```
+
+- **Search is by word, not by meaning:** "which units?" finds the memory above, but "metres or
+  feet?" doesn't. English word endings are ignored.
+- **Saving needs approval:** `memory_tools(memory)` lets the model search freely, but asks before
+  it saves. `save="never"` only lets it search.
+
+> **Careful with `save="always"`.** A web page or tool result can talk the model into saving
+> something false, which then affects later chats.
+
+- **Where it came from:** each memory has a `source`. It is `"model"` for those the model saved,
+  and otherwise `"user"` unless you pass another.
+- **Correcting:** `recent()` lists memories, and `delete(id)` removes one. The model can't delete.
+- **Async:** `aadd()`, `asearch()`, `arecent()` and `adelete()`.
+- **Privacy:** the file isn't encrypted. Keep it out of version control.
+- **Users:** nothing separates one person's memories from another's. If your app has users, give
+  each their own file.
+
+Example: [`memory.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/memory.py).
 
 ## Long conversations
 

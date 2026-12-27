@@ -105,3 +105,13 @@ class ConversationsLayerConfig(BaseModel):
     provider: str = "sqlite"
     path: str | Path = "conversations.db"
     """For provider="sqlite": the file, which is created if need be."""
+
+
+class MemoryLayerConfig(BaseModel):
+    """Settings for storing memories."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = "sqlite"
+    path: str | Path = "memories.db"
+    """For provider="sqlite": the file, which is created if need be."""
