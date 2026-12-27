@@ -18,10 +18,14 @@ class FakeServer:
             def do_POST(self):
                 body = self.rfile.read(int(self.headers.get("content-length", 0)))
                 fake.requests.append((self.path, dict(self.headers), json.loads(body)))
-                status, content_type, data = fake.replies.popleft()
+                status, content_type, data, headers = fake.replies.popleft()
+                if callable(data):
+                    data = data(json.loads(body))
                 self.send_response(status)
                 self.send_header("content-type", content_type)
                 self.send_header("content-length", str(len(data)))
+                for name, value in headers.items():
+                    self.send_header(name, value)
                 self.end_headers()
                 self.wfile.write(data)
 
@@ -32,8 +36,9 @@ class FakeServer:
         self.url = f"http://127.0.0.1:{self._http.server_port}"
         threading.Thread(target=self._http.serve_forever, args=(0.01,), daemon=True).start()
 
-    def reply(self, status, content_type, data):
-        self.replies.append((status, content_type, data))
+    def reply(self, status, content_type, data, **headers):
+        """`data` may be a function of the request's JSON body."""
+        self.replies.append((status, content_type, data, headers))
 
     @property
     def body(self):

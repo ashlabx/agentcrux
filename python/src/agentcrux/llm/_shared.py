@@ -5,7 +5,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
-from ..config import LLMLayerConfig
+from ..config import EmbeddingLayerConfig, LLMLayerConfig
 from ..errors import (
     LLMError,
     LLMOutputError,
@@ -16,7 +16,7 @@ from ..errors import (
 from .base import Message
 
 
-def api_key(config: LLMLayerConfig) -> str | None:
+def api_key(config: LLMLayerConfig | EmbeddingLayerConfig) -> str | None:
     """The key named by the config, or None to let the vendor SDK find its own."""
     if config.api_key_env is None:
         return None

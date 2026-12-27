@@ -71,6 +71,7 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | `conversations`: chats that can be continued later | `sqlite` (default), `in_memory` |
 | `context`: keeping long chats within a size | `drop` (default), `summarize` |
 | `memory`: facts kept across chats | `sqlite` (default), `in_memory` |
+| `embedding`: comparing texts by meaning | `openai`, `gemini`, `bedrock`, `mock` |
 | `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
 
 Anthropic has been tried against the live service. OpenAI, Gemini and Bedrock have so far only
@@ -266,6 +267,42 @@ run = run_tools(llm, "How tall is Everest?", memory_tools(memory), approve=appro
   each their own file.
 
 Example: [`memory.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/memory.py).
+
+## Comparing texts by meaning
+
+An embedding model turns a text into a vector, a list of numbers. Texts with a similar meaning
+get similar vectors, even if they share no words.
+
+```python
+from agentcrux import EmbeddingLayerConfig, get_embedding_provider, similarity
+
+embedding = get_embedding_provider(
+    EmbeddingLayerConfig(provider="openai", model="text-embedding-3-small")
+)
+
+texts = ["Sam prefers metric units", "The deploy failed"]
+stored = embedding.embed(texts)
+[wanted] = embedding.embed(["metres or feet?"], query=True).vectors
+
+print(max(zip(stored.vectors, texts), key=lambda pair: similarity(wanted, pair[0]))[1])
+```
+
+- **`query=True`** marks what somebody is searching for. Many models treat it differently from
+  the texts to be found.
+- **Local models:** use `provider="openai"` with the server's `base_url`, as for chat. Many need
+  a `query_prefix` and `text_prefix`; the model's documentation says which.
+- **Don't mix models:** vectors from different models, or with different `dimensions`, can't be
+  compared. If you switch, embed everything again.
+- **Long lists** are split into as many requests as needed. **Long texts** aren't split: some
+  vendors reject them, and others use only the start without saying so.
+- **Bedrock:** Amazon Titan and Cohere models.
+- **Telemetry and cost** work as for chat, with `price` in the config. Texts are never recorded.
+- **Async:** `aembed()`.
+
+These vendors have so far only been tested with their SDKs against a local fake server. Memory
+search doesn't use embeddings yet.
+
+Example: [`find_similar.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/find_similar.py).
 
 ## Long conversations
 

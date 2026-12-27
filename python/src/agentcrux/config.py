@@ -71,6 +71,34 @@ class LLMLayerConfig(BaseModel):
     """For provider="fallback": the providers to try, in order."""
 
 
+class EmbeddingLayerConfig(BaseModel):
+    """Settings for one embedding model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str
+    model: str | None = None
+    dimensions: int | None = None
+    """How many numbers each vector has, for models that let you choose."""
+    query_prefix: str = ""
+    """Put before every search query. Many local models need this, and say so
+    in their documentation, e.g. "search_query: " for nomic-embed-text."""
+    text_prefix: str = ""
+    """Put before every text that isn't a search query."""
+    api_key_env: str | None = None
+    """Environment variable holding the API key. By default, the vendor's usual one."""
+    base_url: str | None = None
+    max_retries: int = 2
+    timeout: float | None = None
+    """Seconds to wait for the vendor. By default, the vendor SDK decides."""
+    price: float | None = None
+    """Price per million tokens. Set this to get a cost on every result."""
+    request_options: dict[str, Any] = Field(default_factory=dict)
+    """Extra arguments for the vendor's API."""
+    extra: dict[str, Any] = Field(default_factory=dict)
+    """Provider-specific settings; see each provider's docstring."""
+
+
 class ToolsLayerConfig(BaseModel):
     """Settings for a tool provider."""
 

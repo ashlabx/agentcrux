@@ -18,7 +18,7 @@ import boto3
 from botocore import exceptions
 from botocore.config import Config
 
-from ..config import LLMLayerConfig
+from ..config import EmbeddingLayerConfig, LLMLayerConfig
 from ..errors import ConfigError, LLMError, LLMRequestError, LLMUnavailableError
 from ._shared import close_objects, merge_options, merge_turns, native_content, parse_arguments
 from .backend import LLMBackend
@@ -46,7 +46,25 @@ _TEMPORARY_CODES = {
 }
 
 
-def _error(exc: Exception) -> LLMError:
+def connect(config: LLMLayerConfig | EmbeddingLayerConfig) -> Any:
+    """A client for the Bedrock runtime."""
+    # `max_attempts` counts the first try.
+    retries = {"total_max_attempts": config.max_retries + 1, "mode": "standard"}
+    options: dict[str, Any] = {"retries": retries}
+    if config.timeout is not None:
+        options["read_timeout"] = config.timeout
+    try:
+        session = boto3.Session(
+            region_name=config.extra.get("region"), profile_name=config.extra.get("profile")
+        )
+        return session.client(
+            "bedrock-runtime", endpoint_url=config.base_url, config=Config(**options)
+        )
+    except exceptions.BotoCoreError as exc:
+        raise ConfigError(f"bedrock: {exc}") from exc
+
+
+def to_error(exc: Exception) -> LLMError:
     if isinstance(exc, exceptions.ClientError):
         temporary = exc.response.get("Error", {}).get("Code", "").lower() in _TEMPORARY_CODES
     else:
@@ -55,7 +73,7 @@ def _error(exc: Exception) -> LLMError:
     return kind(f"bedrock: {exc}")
 
 
-_ERRORS = (exceptions.ClientError, exceptions.BotoCoreError)
+ERRORS = (exceptions.ClientError, exceptions.BotoCoreError)
 
 
 def _turn(message: Message) -> dict[str, Any]:
@@ -131,20 +149,7 @@ class BedrockLLMProvider(LLMBackend):
 
     def __init__(self, config: LLMLayerConfig, **telemetry: Any) -> None:
         super().__init__(config, **telemetry)
-        # `max_attempts` counts the first try.
-        retries = {"total_max_attempts": config.max_retries + 1, "mode": "standard"}
-        options: dict[str, Any] = {"retries": retries}
-        if config.timeout is not None:
-            options["read_timeout"] = config.timeout
-        try:
-            session = boto3.Session(
-                region_name=config.extra.get("region"), profile_name=config.extra.get("profile")
-            )
-            self._client = session.client(
-                "bedrock-runtime", endpoint_url=config.base_url, config=Config(**options)
-            )
-        except exceptions.BotoCoreError as exc:
-            raise ConfigError(f"bedrock: {exc}") from exc
+        self._client = connect(config)
         self._model = self.model
 
     def _request(self, request: LLMRequest) -> dict[str, Any]:
@@ -210,8 +215,8 @@ class BedrockLLMProvider(LLMBackend):
     def _complete(self, request: LLMRequest) -> LLMResponse:
         try:
             reply = self._client.converse(**self._request(request))
-        except _ERRORS as exc:
-            raise _error(exc) from exc
+        except ERRORS as exc:
+            raise to_error(exc) from exc
         content = reply["output"]["message"]["content"]
         return self._response(content, reply["stopReason"], reply["usage"], reply)
 
@@ -230,7 +235,7 @@ class BedrockLLMProvider(LLMBackend):
                     stop_reason = event["messageStop"]["stopReason"]
                 elif "metadata" in event:
                     usage = event["metadata"].get("usage", {})
-        except _ERRORS as exc:
-            raise _error(exc) from exc
+        except ERRORS as exc:
+            raise to_error(exc) from exc
         content = blocks.finish(stop_reason)
         yield StreamEvent(response=self._response(content, stop_reason, usage, None))

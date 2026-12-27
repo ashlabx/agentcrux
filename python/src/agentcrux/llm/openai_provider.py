@@ -13,7 +13,7 @@ from typing import Any
 
 import openai
 
-from ..config import LLMLayerConfig
+from ..config import EmbeddingLayerConfig, LLMLayerConfig
 from ..errors import LLMError, LLMUnavailableError, MissingAPIKeyError
 from ._shared import api_key, close_objects, merge_options, parse_arguments, status_error
 from .backend import LLMBackend
@@ -27,7 +27,24 @@ _STOP_REASONS = {
 }
 
 
-def _error(exc: openai.OpenAIError) -> LLMError:
+def connect(
+    config: LLMLayerConfig | EmbeddingLayerConfig,
+) -> tuple[openai.OpenAI, openai.AsyncOpenAI]:
+    key = api_key(config)
+    if key is None and config.base_url is not None:
+        # The SDK insists on a key, but another server must not be sent OpenAI's.
+        key = "not-needed"
+    if key is None and not os.environ.get("OPENAI_API_KEY"):
+        raise MissingAPIKeyError("environment variable 'OPENAI_API_KEY' is not set")
+    options: dict[str, Any] = {"api_key": key, "max_retries": config.max_retries}
+    if config.base_url is not None:
+        options["base_url"] = config.base_url
+    if config.timeout is not None:
+        options["timeout"] = config.timeout
+    return openai.OpenAI(**options), openai.AsyncOpenAI(**options)
+
+
+def to_error(exc: openai.OpenAIError) -> LLMError:
     # A plain APIError is a failure reported in the middle of a stream.
     if isinstance(exc, openai.APIConnectionError) or type(exc) is openai.APIError:
         return LLMUnavailableError(f"openai: {exc}")
@@ -158,19 +175,7 @@ class OpenAILLMProvider(LLMBackend):
 
     def __init__(self, config: LLMLayerConfig, **telemetry: Any) -> None:
         super().__init__(config, **telemetry)
-        key = api_key(config)
-        if key is None and config.base_url is not None:
-            # The SDK insists on a key, but another server must not be sent OpenAI's.
-            key = "not-needed"
-        if key is None and not os.environ.get("OPENAI_API_KEY"):
-            raise MissingAPIKeyError("environment variable 'OPENAI_API_KEY' is not set")
-        options: dict[str, Any] = {"api_key": key, "max_retries": config.max_retries}
-        if config.base_url is not None:
-            options["base_url"] = config.base_url
-        if config.timeout is not None:
-            options["timeout"] = config.timeout
-        self._client = openai.OpenAI(**options)
-        self._async_client = openai.AsyncOpenAI(**options)
+        self._client, self._async_client = connect(config)
         self._model = self.model
 
     def _request(self, request: LLMRequest) -> dict[str, Any]:
@@ -212,14 +217,14 @@ class OpenAILLMProvider(LLMBackend):
         try:
             return _whole(self._client.chat.completions.create(**self._request(request)))
         except openai.OpenAIError as exc:
-            raise _error(exc) from exc
+            raise to_error(exc) from exc
 
     async def _acomplete(self, request: LLMRequest) -> LLMResponse:
         try:
             create = self._async_client.chat.completions.create
             return _whole(await create(**self._request(request)))
         except openai.OpenAIError as exc:
-            raise _error(exc) from exc
+            raise to_error(exc) from exc
 
     def _stream(self, request: LLMRequest) -> Iterator[StreamEvent]:
         reply = _Reply()
@@ -229,7 +234,7 @@ class OpenAILLMProvider(LLMBackend):
                     if text := _add_chunk(reply, chunk):
                         yield StreamEvent(text=text)
         except openai.OpenAIError as exc:
-            raise _error(exc) from exc
+            raise to_error(exc) from exc
         yield StreamEvent(response=reply.response())
 
     async def _astream(self, request: LLMRequest) -> AsyncIterator[StreamEvent]:
@@ -241,5 +246,5 @@ class OpenAILLMProvider(LLMBackend):
                     if text := _add_chunk(reply, chunk):
                         yield StreamEvent(text=text)
         except openai.OpenAIError as exc:
-            raise _error(exc) from exc
+            raise to_error(exc) from exc
         yield StreamEvent(response=reply.response())

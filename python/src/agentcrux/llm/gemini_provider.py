@@ -14,7 +14,7 @@ import httpx
 from google import genai
 from google.genai import errors, types
 
-from ..config import LLMLayerConfig
+from ..config import EmbeddingLayerConfig, LLMLayerConfig
 from ..errors import LLMError, LLMUnavailableError, MissingAPIKeyError
 from ._shared import api_key, merge_options, merge_turns, native_content, status_error
 from .backend import LLMBackend
@@ -29,7 +29,7 @@ except ImportError:
 else:
     _CONNECTION_ERRORS += (httpx2.TransportError,)
 
-_ERRORS = (errors.APIError, *_CONNECTION_ERRORS)
+ERRORS = (errors.APIError, *_CONNECTION_ERRORS)
 
 _REFUSALS = {
     "SAFETY",
@@ -45,7 +45,20 @@ _REFUSALS = {
 _LOCAL_ID = "local_"
 
 
-def _error(exc: Exception) -> LLMError:
+def connect(config: LLMLayerConfig | EmbeddingLayerConfig) -> genai.Client:
+    key = api_key(config) or os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise MissingAPIKeyError("neither GOOGLE_API_KEY nor GEMINI_API_KEY is set")
+    # `attempts` counts the first try.
+    http_options: dict[str, Any] = {"retry_options": {"attempts": config.max_retries + 1}}
+    if config.base_url is not None:
+        http_options["base_url"] = config.base_url
+    if config.timeout is not None:
+        http_options["timeout"] = int(config.timeout * 1000)
+    return genai.Client(api_key=key, vertexai=False, http_options=types.HttpOptions(**http_options))
+
+
+def to_error(exc: Exception) -> LLMError:
     if isinstance(exc, _CONNECTION_ERRORS):
         return LLMUnavailableError(f"gemini: {type(exc).__name__}: {exc}")
     return status_error("gemini", getattr(exc, "code", None), exc)
@@ -160,20 +173,7 @@ class GeminiLLMProvider(LLMBackend):
 
     def __init__(self, config: LLMLayerConfig, **telemetry: Any) -> None:
         super().__init__(config, **telemetry)
-        key = (
-            api_key(config) or os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
-        )
-        if not key:
-            raise MissingAPIKeyError("neither GOOGLE_API_KEY nor GEMINI_API_KEY is set")
-        # `attempts` counts the first try.
-        http_options: dict[str, Any] = {"retry_options": {"attempts": config.max_retries + 1}}
-        if config.base_url is not None:
-            http_options["base_url"] = config.base_url
-        if config.timeout is not None:
-            http_options["timeout"] = int(config.timeout * 1000)
-        self._client = genai.Client(
-            api_key=key, vertexai=False, http_options=types.HttpOptions(**http_options)
-        )
+        self._client = connect(config)
         self._model = self.model
 
     def _request(self, request: LLMRequest) -> dict[str, Any]:
@@ -209,16 +209,16 @@ class GeminiLLMProvider(LLMBackend):
         reply = _Reply()
         try:
             reply.add(self._client.models.generate_content(**self._request(request)))
-        except _ERRORS as exc:
-            raise _error(exc) from exc
+        except ERRORS as exc:
+            raise to_error(exc) from exc
         return reply.response()
 
     async def _acomplete(self, request: LLMRequest) -> LLMResponse:
         reply = _Reply()
         try:
             reply.add(await self._client.aio.models.generate_content(**self._request(request)))
-        except _ERRORS as exc:
-            raise _error(exc) from exc
+        except ERRORS as exc:
+            raise to_error(exc) from exc
         return reply.response()
 
     def _stream(self, request: LLMRequest) -> Iterator[StreamEvent]:
@@ -227,8 +227,8 @@ class GeminiLLMProvider(LLMBackend):
             for chunk in self._client.models.generate_content_stream(**self._request(request)):
                 if text := reply.add(chunk):
                     yield StreamEvent(text=text)
-        except _ERRORS as exc:
-            raise _error(exc) from exc
+        except ERRORS as exc:
+            raise to_error(exc) from exc
         yield StreamEvent(response=reply.response())
 
     async def _astream(self, request: LLMRequest) -> AsyncIterator[StreamEvent]:
@@ -238,6 +238,6 @@ class GeminiLLMProvider(LLMBackend):
             async for chunk in await stream(**self._request(request)):
                 if text := reply.add(chunk):
                     yield StreamEvent(text=text)
-        except _ERRORS as exc:
-            raise _error(exc) from exc
+        except ERRORS as exc:
+            raise to_error(exc) from exc
         yield StreamEvent(response=reply.response())

@@ -3,6 +3,7 @@
 from .config import (
     ContextLayerConfig,
     ConversationsLayerConfig,
+    EmbeddingLayerConfig,
     LLMLayerConfig,
     MemoryLayerConfig,
     MetricsLayerConfig,
@@ -12,6 +13,7 @@ from .config import (
 )
 from .context import ContextProvider, get_context_provider
 from .conversations import Conversation, ConversationProvider, get_conversation_provider
+from .embedding import EmbeddingProvider, Embeddings, get_embedding_provider, similarity
 from .errors import (
     AgentCruxError,
     ConfigError,
@@ -64,6 +66,9 @@ __all__ = [
     "ConversationsLayerConfig",
     "AgentCruxError",
     "ConfigError",
+    "EmbeddingLayerConfig",
+    "EmbeddingProvider",
+    "Embeddings",
     "Image",
     "LLMError",
     "LLMLayerConfig",
@@ -101,6 +106,7 @@ __all__ = [
     "astream_tools",
     "get_context_provider",
     "get_conversation_provider",
+    "get_embedding_provider",
     "get_llm_provider",
     "get_memory_provider",
     "get_metrics_provider",
@@ -108,6 +114,7 @@ __all__ = [
     "get_tool_provider",
     "memory_tools",
     "run_tools",
+    "similarity",
     "stream_tools",
     "tool",
 ]

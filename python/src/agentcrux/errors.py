@@ -27,7 +27,8 @@ class MissingAPIKeyError(AgentCruxError):
 
 
 class LLMError(AgentCruxError):
-    """Base class for failed LLM calls. `__cause__` is the vendor's own error."""
+    """Base class for failed calls to a model, for text or for embeddings.
+    `__cause__` is the vendor's own error."""
 
 
 class LLMUnavailableError(LLMError):
@@ -41,7 +42,7 @@ class LLMRequestError(LLMError):
 
 
 class LLMOutputError(LLMError):
-    """The model replied, but the reply isn't usable JSON for what was asked."""
+    """The model replied, but the reply doesn't fit what was asked."""
 
 
 class ToolBlocked(AgentCruxError):
