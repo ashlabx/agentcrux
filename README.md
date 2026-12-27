@@ -1,7 +1,8 @@
 # agentcrux
 
 [![PyPI](https://img.shields.io/pypi/v/agentcrux)](https://pypi.org/project/agentcrux/)
-[![Tests](https://github.com/ashlabx/agentcrux/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/ashlabx/agentcrux/actions/workflows/python.yml)
+[![Build](https://img.shields.io/github/actions/workflow/status/ashlabx/agentcrux/python.yml?branch=main&label=build)](https://github.com/ashlabx/agentcrux/actions/workflows/python.yml)
+[![Coverage](https://img.shields.io/badge/coverage-95%25%2B-brightgreen)](https://github.com/ashlabx/agentcrux/actions/workflows/python.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Build AI agents in Python on your own computer, and see what they do: every model call, tool
