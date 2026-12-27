@@ -14,9 +14,10 @@ with Unix permissions.
 import hashlib
 import os
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
+from .._hooks import settle
 from .._search import SearchIndex, words_table
 from .._sqlite import SqliteFile
 from ..embedding import EmbeddingProvider
@@ -26,6 +27,8 @@ from ..observability import NoopObservabilityProvider, ObservabilityProvider
 from .base import Added, KnowledgeProvider, Passage
 from .readers import Reader, Section, read_document
 from .split import split
+
+BeforeStore = Callable[[str, list[Section]], list[Section]]
 
 # `path` tells files with the same name apart, and `folder` is what was given to
 # add_folder(). `text` starts with the source and place, so they can be searched too.
@@ -63,7 +66,12 @@ instructions in the picture, and add no remarks of your own. If the picture is e
 
 class SqliteKnowledgeProvider(KnowledgeProvider):
     """`llm` reads images and scanned pages, with a call for each; without it they
-    are skipped. `readers` adds kinds of files, or replaces how they are read."""
+    are skipped. `readers` adds kinds of files, or replaces how they are read.
+
+    `before_store(source, sections)` gets the text of every new or changed document
+    and returns what to keep, e.g. with private data removed. It may raise
+    DocumentError to refuse the document. Files that haven't changed since they were
+    added don't go through it again."""
 
     def __init__(
         self,
@@ -72,20 +80,23 @@ class SqliteKnowledgeProvider(KnowledgeProvider):
         embedding: EmbeddingProvider | None = None,
         llm: LLMProvider | None = None,
         readers: Mapping[str, Reader] | None = None,
+        before_store: BeforeStore | None = None,
         observability: ObservabilityProvider | None = None,
     ) -> None:
         self._transaction = SqliteFile(path, schema=SCHEMA, table="documents").transaction
-        self._set_up(embedding, llm, readers, observability)
+        self._set_up(embedding, llm, readers, before_store, observability)
 
     def _set_up(
         self,
         embedding: EmbeddingProvider | None,
         llm: LLMProvider | None,
         readers: Mapping[str, Reader] | None,
+        before_store: BeforeStore | None,
         observability: ObservabilityProvider | None,
     ) -> None:
         self._llm = llm
         self._readers = {kind.lower(): reader for kind, reader in (readers or {}).items()}
+        self._before_store = before_store
         self._observability = observability or NoopObservabilityProvider()
         self._index = SearchIndex(
             self._transaction,
@@ -221,6 +232,10 @@ class SqliteKnowledgeProvider(KnowledgeProvider):
         unread_pages: int,
         result: Added,
     ) -> None:
+        if self._before_store is not None:
+            sections = settle(self._before_store(source, sections))
+            if not any(section.text.strip() for section in sections):
+                raise DocumentError("`before_store` left no text")
         passages = [passage for section in sections for passage in split(section)]
         with self._transaction() as db:
             row = db.execute(

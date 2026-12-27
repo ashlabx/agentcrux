@@ -472,7 +472,40 @@ Every layer has the same shape:
 | `<name>_provider.py` | One implementation of that class |
 | `factory.py` | `get_<layer>_provider(config)`, which picks a provider by name |
 
-The `llm` and `tools` layers also let you run your own code before and after each call.
+### Hooks
+
+You can run your own code before and after each call, to log it, change it or stop it:
+
+```python
+import re
+
+from agentcrux import Call
+from agentcrux.memory import HookedMemoryProvider
+
+
+def hide_numbers(call: Call) -> Call | None:
+    if call.operation == "add":
+        return call.replace(text=re.sub(r"\d{6,}", "[number]", call.arguments["text"]))
+
+
+memory = HookedMemoryProvider(memory, before=hide_numbers)
+```
+
+| Layer | How |
+| --- | --- |
+| `memory`, `conversations`, `knowledge`, `embedding` | `Hooked...Provider(provider, before=..., after=...)`, as above |
+| `llm` | `HookedLLMProvider`, whose hooks get the request and the response |
+| `tools` | `before` and `after` in [`run_tools()`](#giving-a-model-tools) |
+| `knowledge`, for the text of documents | `before_store` in `get_knowledge_provider()` |
+
+- `before(call)` returns a changed call or None, or raises an error to stop it.
+- `after(call, result, error)` returns a changed result or None. It also runs when a call fails.
+- Hooks can be async functions if you use the async methods, except `before_store`.
+- `before_store(source, sections)` returns the sections to keep, or raises `DocumentError` to refuse
+  the document. After changing it, start a new knowledge file, as unchanged documents aren't read
+  again.
+- `context`, `metrics` and `observability` have no hooks. What `context` leaves of a conversation
+  goes through the `llm` hooks.
 
 Ground rules:
 

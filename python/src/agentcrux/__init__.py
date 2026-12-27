@@ -1,5 +1,6 @@
 """Build AI agents locally, with observability and metrics built in."""
 
+from ._hooks import Call
 from .config import (
     ContextLayerConfig,
     ConversationsLayerConfig,
@@ -69,6 +70,7 @@ from .tools import (
 )
 
 __all__ = [
+    "Call",
     "ContextLayerConfig",
     "ContextProvider",
     "Conversation",
