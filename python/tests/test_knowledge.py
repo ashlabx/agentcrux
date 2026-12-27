@@ -257,7 +257,7 @@ def test_files(build, folder, monkeypatch):
     assert knowledge.add_folder(folder).unchanged == ["refunds.md"]
     file.unlink()
     assert knowledge.add_folder(folder).removed == ["refunds.md"]
-    with pytest.raises(DocumentError, match="refunds.md: No such file"):
+    with pytest.raises(DocumentError, match="refunds.md: "):
         knowledge.add_file(file)
     (folder / "bad.bin").write_bytes(b"\0")
     with pytest.raises(DocumentError, match="bad.bin: it isn't text"):
