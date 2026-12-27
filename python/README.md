@@ -3,6 +3,66 @@
 A toolkit for developing AI agents locally, with observability and
 metrics built in. Status: pre-alpha.
 
+## Quickstart
+
+It isn't on PyPI yet, so install it from a copy of this repository:
+
+```sh
+pip install ./python
+```
+
+An agent with one tool, that records what it does:
+
+```python
+from agentcrux import (
+    MetricsLayerConfig,
+    ObservabilityLayerConfig,
+    ToolCall,
+    get_metrics_provider,
+    get_observability_provider,
+    run_tools,
+    tool,
+)
+from agentcrux.llm import MockLLMProvider
+
+telemetry = {
+    "observability": get_observability_provider(ObservabilityLayerConfig(provider="stdlib")),
+    "metrics": get_metrics_provider(MetricsLayerConfig(provider="in_memory")),
+}
+
+
+@tool
+def get_weather(city: str) -> str:
+    """Get the current weather."""
+    return "8 degrees and raining"
+
+
+# A scripted model, so this runs without an API key.
+lookup = ToolCall(id="1", name="get_weather", arguments={"city": "Oslo"})
+llm = MockLLMProvider(replies=[lookup, "Yes, it's raining in Oslo."], **telemetry)
+
+run = run_tools(llm, "Do I need an umbrella in Oslo?", [get_weather], **telemetry)
+print(run.text)
+print(telemetry["metrics"].snapshot()["counters"])
+```
+
+It prints the answer and the totals, and logs each step as a line of JSON. Shortened:
+
+```text
+{"event": "agent.run.start", "tool_count": 1, ...}
+{"event": "llm.call.end", "stop_reason": "tool_use", "output_tokens": 1, "duration_ms": 0.2, ...}
+{"event": "tool.call.end", "tool": "get_weather", "status": "ok", "duration_ms": 0.3, ...}
+{"event": "llm.call.end", "stop_reason": "stop", "output_tokens": 5, "duration_ms": 0.1, ...}
+{"event": "agent.run.end", "rounds": 2, "stop_reason": "stop", "duration_ms": 1.6, ...}
+```
+
+For a real model, replace `MockLLMProvider(...)` with
+`get_llm_provider(LLMLayerConfig(provider="anthropic", model="claude-opus-5-6"), **telemetry)`.
+
+**Telemetry is off until you pass it in**, and what's sent to and from the model is left out
+unless you ask for it. To send it to an OpenTelemetry backend instead, use `provider="otel"` and
+the `otel` extra. To record your own steps, see [`telemetry.py`](examples/telemetry.py).
+
 ## Layers
 
 | Layer | Providers |
@@ -12,16 +72,8 @@ metrics built in. Status: pre-alpha.
 | `tools`: running functions for a model | `local`, `mcp`, `mock` |
 | `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
 
-```python
-from agentcrux import ObservabilityLayerConfig, get_observability_provider
-
-observability = get_observability_provider(ObservabilityLayerConfig(provider="stdlib"))
-with observability.start_span("tool.call", tool="search"):
-    ...
-```
-
-See [`examples/telemetry.py`](examples/telemetry.py) for a runnable version. The `otel`
-providers need `pip install 'agentcrux[otel]'` and send to any OpenTelemetry backend.
+Anthropic has been tried against the live service. OpenAI, Gemini and Bedrock have so far only
+been tested with their SDKs against a local fake server.
 
 ## Talking to a model
 
@@ -155,7 +207,7 @@ For a server that is already running, use `url=` and `headers=` instead of `comm
   `PATH`. Pass what it needs with `env={...}`.
 - **Text only:** images and other files in results are mentioned to the model, but not shown.
 
-Examples: [`mcp_tools.py`](examples/mcp_tools.py), [`chat.py`](examples/chat.py), [`tool_use.py`](examples/tool_use.py),
+Examples: [`quickstart.py`](examples/quickstart.py), [`mcp_tools.py`](examples/mcp_tools.py), [`chat.py`](examples/chat.py), [`tool_use.py`](examples/tool_use.py),
 [`fallback.py`](examples/fallback.py).
 
 ## Design

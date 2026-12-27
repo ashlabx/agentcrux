@@ -96,7 +96,8 @@ def test_openai_tool_calls_reported_as_a_normal_stop(server, monkeypatch):
 
 @pytest.mark.parametrize("provider", ["openai", "gemini", "anthropic"])
 def test_missing_key(provider, monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))  # hides any saved sign-in
+    for name in ("HOME", "USERPROFILE", "APPDATA"):  # hides any saved sign-in
+        monkeypatch.setenv(name, str(tmp_path))
     for name in os.environ:
         if name.startswith(("OPENAI_", "GEMINI_", "GOOGLE_", "ANTHROPIC_")):
             monkeypatch.delenv(name)
@@ -144,8 +145,16 @@ def test_importing_agentcrux_loads_no_vendor_sdk():
     assert result.stdout.strip() == "set()"
 
 
-@pytest.mark.parametrize("name", ["chat", "mcp_tools", "tool_use"])
+@pytest.mark.parametrize("name", ["chat", "mcp_tools", "quickstart", "telemetry", "tool_use"])
 def test_offline_examples_run(name):
     example = Path(__file__).parent.parent / "examples" / f"{name}.py"
     result = subprocess.run([sys.executable, example], capture_output=True, text=True, check=True)
     assert result.stdout.strip()
+
+
+def test_the_readme_quickstart_matches_the_example():
+    root = Path(__file__).parent.parent
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    example = (root / "examples" / "quickstart.py").read_text(encoding="utf-8")
+    code = readme.split("```python\n", 1)[1].split("```", 1)[0]
+    assert code == example.split("\n\n", 1)[1]
