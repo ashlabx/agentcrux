@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 
 from pydantic import ValidationError
 
-from .._telemetry import in_own_context
+from .._telemetry import agent_tag, in_own_context
 from ..config import LLMLayerConfig, Pricing
 from ..errors import ConfigError, LLMOutputError
 from ..metrics import MetricsProvider, NoopMetricsProvider
@@ -114,7 +114,11 @@ class LLMBackend(LLMProvider):
         self.config = config
         self.observability = observability or NoopObservabilityProvider()
         self.metrics = metrics or NoopMetricsProvider()
-        self.tags = {"provider": self.name, "model": config.model or self.name}
+        self._tags = {"provider": self.name, "model": config.model or self.name}
+
+    @property
+    def tags(self) -> dict[str, str]:
+        return {**self._tags, **agent_tag()}
 
     @property
     def model(self) -> str:

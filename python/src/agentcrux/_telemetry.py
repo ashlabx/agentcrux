@@ -6,7 +6,7 @@ import os
 import re
 from collections.abc import Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
-from contextvars import Context, copy_context
+from contextvars import Context, ContextVar, copy_context
 from datetime import UTC, datetime
 from typing import Any
 
@@ -19,6 +19,15 @@ LEVELS = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40, "CRITICAL": 50}
 _CREDENTIAL_KEY = re.compile(r"secret|password|api_?key|dsn|token(?!s(?:[^a-z]|$))")
 
 _logger = logging.getLogger("agentcrux")
+
+agent_name: ContextVar[str | None] = ContextVar("agent_name", default=None)
+"""The agent_tool() that is running. One inside another is "outer/inner"."""
+
+
+def agent_tag() -> dict[str, str]:
+    """Says which agent did something. Empty outside an agent_tool()."""
+    name = agent_name.get()
+    return {"agent": name} if name else {}
 
 
 def level_value(level: str) -> int:

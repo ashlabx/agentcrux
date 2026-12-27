@@ -28,6 +28,9 @@ class LocalToolProvider(ToolProvider):
     def needs_approval(self, name: str) -> bool:
         return self._tools[name].needs_approval
 
+    def has_time_limit(self, name: str) -> bool:
+        return self._tools[name].has_time_limit
+
     def check_arguments(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return self._tools[name].check_arguments(arguments)
 

@@ -48,6 +48,10 @@ class ToolProvider(ABC):
         knows the tool is safe."""
         return True
 
+    def has_time_limit(self, name: str) -> bool:
+        """Whether run_tools() should give up on the tool after its `timeout`."""
+        return True
+
     async def alist_tools(self) -> list[Tool]:
         return await asyncio.wrap_future(in_thread(self.list_tools))
 

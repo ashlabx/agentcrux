@@ -62,6 +62,8 @@ def _drop_titles(schema: Any) -> Any:
 class FunctionTool:
     """A function the model can call. It can still be called as usual."""
 
+    has_time_limit = True
+
     def __init__(
         self,
         function: Callable[..., Any],

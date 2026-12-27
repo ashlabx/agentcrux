@@ -67,7 +67,7 @@ the `otel` extra. To record your own steps, see [`telemetry.py`](https://github.
 | --- | --- |
 | `observability`: events and timed spans | `noop` (default), `stdlib`, `otel` |
 | `llm`: chat, tools, streaming, structured output | `anthropic`, `openai`, `gemini`, `bedrock`, `fallback`, `mock` |
-| `tools`: running functions for a model | `local`, `mcp`, `mock` |
+| `tools`: running functions and other agents for a model | `local`, `mcp`, `mock` |
 | `conversations`: chats that can be continued later | `sqlite` (default), `in_memory` |
 | `context`: keeping long chats within a size | `drop` (default), `summarize` |
 | `memory`: facts kept across chats | `sqlite` (default), `in_memory` |
@@ -205,6 +205,43 @@ The other types are `tool_end`, with a `result`, and `done`, with the same `run`
 `run_tools()` returns. If you stop reading, no further tools are run. In async code, wrap the
 stream in `contextlib.aclosing()` if you might stop early.
 
+### Agents that help each other
+
+`agent_tool()` makes an agent that another agent can use as a tool:
+
+```python
+from agentcrux import agent_tool
+
+researcher = agent_tool(
+    "researcher",
+    "Finds facts. Give it one clear question.",
+    llm=llm,
+    tools=[search_web],
+    system="Answer in a few sentences, and name your sources.",
+)
+writer = agent_tool("writer", "Writes and edits text.", llm=llm)
+
+run = run_tools(llm, "Write a short report on Oslo", [researcher, writer], approve=approve)
+print(run.text, run.cost)  # the cost of all agents together
+```
+
+- **What it sees:** only the task it is given, not the conversation, and it starts afresh each
+  time. The main agent gets only its final answer.
+- **At the same time:** agents asked for together work in parallel.
+- **Settings:** it takes the same options as `run_tools()`. `approve`, the hooks, telemetry and
+  `record_content` come from the main agent unless you give it its own.
+- **Approval:** questions reach you one at a time, and `call.agent` says which agent is asking. Use
+  `needs_approval=True` to be asked before an agent gets a task at all.
+- **Limits:** `max_rounds` and `timeout` apply inside each agent. An agent as a whole has no time
+  limit, so that it can wait for your approval.
+- **Failures:** if an agent fails, the main one is told and carries on. An error in a hook, or a
+  missing `approve`, ends the whole run.
+- **Telemetry:** logs and metrics have an `agent` field for calls made by an agent tool, such as
+  `writer/researcher` for one used by another. `stream_tools()` shows only the main agent's steps.
+
+Every agent makes its own model calls, so a team costs more than one agent. Start with one, and
+split the work when it has too many tools or its tasks don't depend on each other.
+
 ### Tools from MCP servers
 
 ```python
@@ -232,6 +269,7 @@ For a server that is already running, use `url=` and `headers=` instead of `comm
 - **Text only:** images and other files in results are mentioned to the model, but not shown.
 
 Examples: [`quickstart.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/quickstart.py), [`mcp_tools.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/mcp_tools.py), [`chat.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/chat.py), [`tool_use.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/tool_use.py),
+[`team.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/team.py),
 [`fallback.py`](https://github.com/ashlabx/agentcrux/blob/main/python/examples/fallback.py).
 
 ## Saving conversations

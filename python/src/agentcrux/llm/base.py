@@ -27,6 +27,9 @@ class ToolCall(BaseModel):
     id: str
     name: str
     arguments: dict[str, Any]
+    agent: str | None = Field(None, exclude=True)
+    """Which agent_tool() is making the call, for hooks and `approve`. None for
+    the main agent. It isn't saved."""
 
 
 class Image(BaseModel):

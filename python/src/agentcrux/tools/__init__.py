@@ -1,3 +1,4 @@
+from .agent_tool import AgentTool, agent_tool
 from .base import InvalidArguments, ToolProvider, ToolResult
 from .factory import get_tool_provider
 from .function_tool import FunctionTool, tool
@@ -6,6 +7,7 @@ from .mock_provider import MockToolProvider
 from .runner import ToolEvent, ToolRun, arun_tools, astream_tools, run_tools, stream_tools
 
 __all__ = [
+    "AgentTool",
     "FunctionTool",
     "InvalidArguments",
     "LocalToolProvider",
@@ -14,6 +16,7 @@ __all__ = [
     "ToolProvider",
     "ToolResult",
     "ToolRun",
+    "agent_tool",
     "arun_tools",
     "astream_tools",
     "get_tool_provider",

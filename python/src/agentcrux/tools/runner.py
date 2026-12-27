@@ -16,14 +16,16 @@ run at the same time, unless `parallel=False`.
 Streaming adds events along the way but follows the same steps.
 
 An exception from a hook other than ToolBlocked ends the run, so a broken safety
-check never lets a call through.
+check never lets a call through. In an agent_tool(), it ends the main run too.
 """
 
 import asyncio
+import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Iterator, Sequence
+from concurrent.futures import wait
 from contextlib import suppress
-from contextvars import Context, copy_context
+from contextvars import Context, ContextVar, copy_context
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict, Unpack
 
@@ -31,7 +33,7 @@ from pydantic import BaseModel
 from pydantic_core import to_json
 
 from .._hooks import asettle, settle
-from .._telemetry import in_own_context
+from .._telemetry import agent_name, agent_tag, in_own_context
 from ..config import ContextLayerConfig
 from ..context import ContextProvider, Trimmed, get_context_provider
 from ..errors import (
@@ -66,7 +68,7 @@ class ToolRun:
     rounds: int
     """How many times the model was called."""
     usage: Usage
-    """Tokens used by all rounds together, and by any summaries."""
+    """Tokens used by all rounds together, and by any summaries and agent tools."""
     cost: float | None
     """Cost of the same calls, when the LLM config has `pricing`."""
 
@@ -118,6 +120,14 @@ class ToolOptions(TypedDict, total=False):
     metrics: MetricsProvider | None
 
 
+class EndRun(BaseException):
+    """An error in an agent tool that must end the main run. It isn't an
+    Exception, so that it isn't taken for a tool that failed."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+
 class _Stopped(Exception):
     """The caller stopped reading an async stream."""
 
@@ -131,6 +141,8 @@ class _Step:
     result: ToolResult | None = None
     """Set early if the tool shouldn't run."""
     passed_before: bool = False
+    fatal: Exception | None = None
+    """An error that ends the run."""
 
 
 def _split(tools: Tools) -> list[ToolProvider]:
@@ -175,7 +187,11 @@ async def _adrive(steps: Generator[Any, Any, Any]) -> Any:
         return stop.value
 
 
-class _Runner:
+calling_run: ContextVar["Runner | None"] = ContextVar("calling_run", default=None)
+"""The run whose tool is being run. Not set while hooks run."""
+
+
+class Runner:
     def __init__(
         self,
         llm: LLMProvider,
@@ -195,6 +211,7 @@ class _Runner:
         record_content: bool = False,
         observability: ObservabilityProvider | None = None,
         metrics: MetricsProvider | None = None,
+        parent: "Runner | None" = None,
     ) -> None:
         if max_rounds < 1:
             raise ConfigError("max_rounds must be at least 1")
@@ -225,6 +242,13 @@ class _Runner:
         self.messages: list[Message] = []
         self.responses: list[LLMResponse] = []
         self.summaries: list[LLMResponse] = []
+        self.helpers: list[LLMResponse] = []
+        """Replies that agent tools got."""
+        self.fatal = False
+        """Whether the run ended with an error that must end the parent too."""
+        # Agent tools share these, so that people aren't asked two things at once.
+        self.lock = parent.lock if parent else threading.Lock()
+        self.alock = parent.alock if parent else asyncio.Lock()
 
     def start(
         self,
@@ -262,8 +286,12 @@ class _Runner:
         self.messages.append(response.to_message())
         return True
 
+    def replies(self) -> list[LLMResponse]:
+        """Everything that was paid for."""
+        return [*self.responses, *self.summaries, *self.helpers]
+
     def outcome(self, span: Span) -> ToolRun:
-        calls = [*self.responses, *self.summaries]
+        calls = self.replies()
         usage = Usage(
             **{
                 name: sum(getattr(response.usage, name) for response in calls)
@@ -280,6 +308,23 @@ class _Runner:
             cost=sum(costs) if costs else None,
         )
 
+    def run_hooks(self, context: Context, steps: Generator[Any, Any, Any]) -> Any:
+        """Run prepare() or finish()."""
+        with self.lock:
+            try:
+                return context.run(_drive, steps)
+            except Exception:
+                self.fatal = True
+                raise
+
+    async def arun_hooks(self, steps: Generator[Any, Any, Any]) -> Any:
+        async with self.alock:
+            try:
+                return await _adrive(steps)
+            except Exception:
+                self.fatal = True
+                raise
+
     def prepare(self, call: ToolCall) -> Generator[Any, Any, _Step]:
         """Steps 1-4. Yields what hooks return, to be awaited if need be."""
         provider = self.providers.get(call.name)
@@ -290,7 +335,7 @@ class _Runner:
             arguments = provider.check_arguments(call.name, call.arguments)
         except InvalidArguments as exc:
             return _Step(call, result=ToolResult(output=str(exc), error="invalid_arguments"))
-        call = call.model_copy(update={"arguments": arguments})
+        call = call.model_copy(update={"arguments": arguments, "agent": agent_name.get()})
 
         if self.before:
             seen = call.model_copy(deep=True)
@@ -334,17 +379,25 @@ class _Runner:
     def count(self, step: _Step) -> None:
         # A made-up name mustn't create a new metric series.
         name = step.call.name if step.call.name in self.providers else "unknown"
-        self.metrics.increment("tool.calls", tool=name, status=step.result.error or "ok")
+        self.metrics.increment(
+            "tool.calls", tool=name, status=step.result.error or "ok", **agent_tag()
+        )
 
     def reject(self, step: _Step) -> None:
         """Record a call that never ran."""
         self.count(step)
         self.observability.log_event(
-            "tool.rejected", level="WARNING", tool=step.call.name, reason=step.result.error
+            "tool.rejected",
+            level="WARNING",
+            tool=step.call.name,
+            reason=step.result.error,
+            **agent_tag(),
         )
 
     def span(self, step: _Step) -> Any:
-        return in_own_context(self.observability.start_span("tool.call", tool=step.call.name))
+        return in_own_context(
+            self.observability.start_span("tool.call", tool=step.call.name, **agent_tag())
+        )
 
     def record(self, step: _Step, result: ToolResult | None, start: float, span: Span) -> None:
         if result is None:
@@ -356,7 +409,20 @@ class _Runner:
         if self.record_content:
             span.set(arguments=step.call.arguments, result=_to_text(result.output))
         self.count(step)
-        self.metrics.observe("tool.duration_ms", elapsed, tool=step.call.name)
+        self.metrics.observe("tool.duration_ms", elapsed, tool=step.call.name, **agent_tag())
+
+    def limit(self, step: _Step) -> float | None:
+        return self.timeout if step.provider.has_time_limit(step.call.name) else None
+
+    def ended(self, step: _Step, end: EndRun) -> ToolResult:
+        step.fatal = end.error
+        return ToolResult(output=f"{type(end.error).__name__}: {end.error}", error="failed")
+
+    def raise_fatal(self, steps: list[_Step]) -> None:
+        for step in steps:
+            if step.fatal:
+                self.fatal = True
+                raise step.fatal
 
     def execute(self, step: _Step) -> None:
         """Step 5."""
@@ -369,11 +435,14 @@ class _Runner:
 
         start = time.perf_counter()
         with self.span(step) as (context, span):
+            context.run(calling_run.set, self)
             running = context.run(in_thread, work)
             try:
-                result = running.result(self.timeout)
+                result = running.result(self.limit(step))
             except TimeoutError:
                 result = None
+            except EndRun as end:
+                result = self.ended(step, end)
             self.record(step, result, start, span)
 
     async def aexecute(self, step: _Step) -> None:
@@ -385,13 +454,18 @@ class _Runner:
 
         start = time.perf_counter()
         with self.span(step) as (context, span):
+            context.run(calling_run.set, self)
             running = asyncio.create_task(work(), context=context.run(copy_context))
             try:
                 # Unlike wait_for(), this doesn't wait for a tool that ignores being cancelled.
-                done, _ = await asyncio.wait({running}, timeout=self.timeout)
+                done, _ = await asyncio.wait({running}, timeout=self.limit(step))
             finally:
                 running.cancel()
-            self.record(step, running.result() if done else None, start, span)
+            try:
+                result = running.result() if done else None
+            except EndRun as end:
+                result = self.ended(step, end)
+            self.record(step, result, start, span)
 
     def ready(self, steps: list[_Step]) -> list[_Step]:
         """The calls to run. The others are recorded as rejected."""
@@ -402,11 +476,15 @@ class _Runner:
 
     def execute_all(self, steps: list[_Step]) -> None:
         if self.parallel and len(steps) > 1:
-            for running in [in_thread(self.execute, step) for step in steps]:
-                running.result()
+            running = [in_thread(self.execute, step) for step in steps]
+            wait(running)
+            for future in running:
+                future.result()
         else:
             for step in steps:
                 self.execute(step)
+                self.raise_fatal([step])
+        self.raise_fatal(steps)
 
     async def aexecute_all(self, steps: list[_Step]) -> None:
         if self.parallel:
@@ -414,9 +492,11 @@ class _Runner:
         else:
             for step in steps:
                 await self.aexecute(step)
+                self.raise_fatal([step])
+        self.raise_fatal(steps)
 
     def agent_span(self) -> Any:
-        return self.observability.start_span("agent.run", tool_count=len(self.tools))
+        return self.observability.start_span("agent.run", tool_count=len(self.tools), **agent_tag())
 
     def events(
         self, messages: str | Sequence[Message], tools: Tools, *, streaming: bool
@@ -435,13 +515,15 @@ class _Runner:
                 if not self.take(response):
                     yield ToolEvent("done", run=self.outcome(span))
                     return
-                steps = [context.run(_drive, self.prepare(call)) for call in response.tool_calls]
+                steps = [
+                    self.run_hooks(context, self.prepare(call)) for call in response.tool_calls
+                ]
                 ready = self.ready(steps)
                 for step in ready:
                     yield ToolEvent("tool_start", call=step.call)
                 context.run(self.execute_all, ready)
                 for step in steps:
-                    yield context.run(_drive, self.finish(step))
+                    yield self.run_hooks(context, self.finish(step))
 
     def stream_reply(
         self, context: Context, request: dict[str, Any]
@@ -485,13 +567,13 @@ class _Runner:
                     if emit:
                         await emit(ToolEvent("done", run=run))
                     return run
-                steps = [await _adrive(self.prepare(call)) for call in response.tool_calls]
+                steps = [await self.arun_hooks(self.prepare(call)) for call in response.tool_calls]
                 ready = self.ready(steps)
                 for step in ready if emit else ():
                     await emit(ToolEvent("tool_start", call=step.call))
                 await self.aexecute_all(ready)
                 for step in steps:
-                    event = await _adrive(self.finish(step))
+                    event = await self.arun_hooks(self.finish(step))
                     if emit:
                         await emit(event)
         return None
@@ -542,7 +624,8 @@ def run_tools(
                       declined, failed or timed out
     max_rounds        how often the model may be called; ToolRoundLimitError after that
     timeout           seconds each tool may take. A function that overruns is
-                      abandoned, but Python can't stop it, so it may still finish
+                      abandoned, but Python can't stop it, so it may still finish.
+                      Tools made by agent_tool() have limits of their own
     max_result_chars  longer results are shortened
     context           what to do when the conversation gets too long; by default
                       it is always sent whole
@@ -550,7 +633,7 @@ def run_tools(
 
     The remaining arguments are the same as for llm.complete().
     """
-    runner = _Runner(
+    runner = Runner(
         llm,
         system=system,
         max_tokens=max_tokens,
@@ -579,7 +662,7 @@ async def arun_tools(
     **options: Unpack[ToolOptions],
 ) -> ToolRun:
     """Async version of run_tools(). `approve`, `before` and `after` may be async."""
-    return await _Runner(llm, **options).arun(messages, tools)
+    return await Runner(llm, **options).arun(messages, tools)
 
 
 def stream_tools(
@@ -593,7 +676,7 @@ def stream_tools(
     Nothing happens between events: the next step starts when you ask for the
     next event. If you stop reading, no further tools are run.
     """
-    return _Runner(llm, **options).events(messages, tools, streaming=True)
+    return Runner(llm, **options).events(messages, tools, streaming=True)
 
 
 async def astream_tools(
@@ -603,7 +686,7 @@ async def astream_tools(
     **options: Unpack[ToolOptions],
 ) -> AsyncIterator[ToolEvent]:
     """Async version of stream_tools(). `approve`, `before` and `after` may be async."""
-    runner = _Runner(llm, **options)
+    runner = Runner(llm, **options)
     events: asyncio.Queue[ToolEvent | None] = asyncio.Queue()
     stopped = False
 

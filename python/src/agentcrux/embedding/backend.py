@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import ClassVar, NamedTuple
 
+from .._telemetry import agent_tag
 from ..config import EmbeddingLayerConfig
 from ..errors import ConfigError, LLMOutputError
 from ..metrics import MetricsProvider, NoopMetricsProvider
@@ -48,7 +49,11 @@ class EmbeddingBackend(EmbeddingProvider):
         self.config = config
         self.observability = observability or NoopObservabilityProvider()
         self.metrics = metrics or NoopMetricsProvider()
-        self.tags = {"provider": self.name, "model": config.model or self.name}
+        self._tags = {"provider": self.name, "model": config.model or self.name}
+
+    @property
+    def tags(self) -> dict[str, str]:
+        return {**self._tags, **agent_tag()}
 
     @property
     def id(self) -> str:
