@@ -1,0 +1,189 @@
+# agentcrux (Python)
+
+A toolkit for developing AI agents locally, with observability and
+metrics built in. Status: pre-alpha.
+
+## Layers
+
+| Layer | Providers |
+| --- | --- |
+| `observability`: events and timed spans | `noop` (default), `stdlib`, `otel` |
+| `llm`: chat, tools, streaming, structured output | `anthropic`, `openai`, `gemini`, `bedrock`, `fallback`, `mock` |
+| `tools`: running functions for a model | `local`, `mcp`, `mock` |
+| `metrics`: counters, gauges, distributions | `noop` (default), `in_memory`, `stdlib`, `otel` |
+
+```python
+from agentcrux import ObservabilityLayerConfig, get_observability_provider
+
+observability = get_observability_provider(ObservabilityLayerConfig(provider="stdlib"))
+with observability.start_span("tool.call", tool="search"):
+    ...
+```
+
+See [`examples/telemetry.py`](examples/telemetry.py) for a runnable version. The `otel`
+providers need `pip install 'agentcrux[otel]'` and send to any OpenTelemetry backend.
+
+## Talking to a model
+
+```sh
+pip install 'agentcrux[anthropic]'   # or openai, gemini, bedrock
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+```python
+from pydantic import BaseModel
+
+from agentcrux import LLMLayerConfig, get_llm_provider
+
+llm = get_llm_provider(LLMLayerConfig(provider="anthropic", model="claude-opus-5-6"))
+
+print(llm.complete("Name a city in Norway.").text)
+
+for event in llm.stream("Tell me about Oslo."):
+    print(event.text, end="")
+
+
+class City(BaseModel):
+    name: str
+    population: int
+
+
+print(llm.complete("Describe Oslo.", output_schema=City).output)
+```
+
+`acomplete()` and `astream()` are the async versions. To switch vendors, change the
+config; the rest of the code stays the same.
+
+- **Local models:** use `provider="openai"` with the server's `base_url`, such as
+  `http://localhost:11434/v1` for Ollama. No API key is needed.
+- **Telemetry:** pass `observability` and `metrics` to `get_llm_provider()` to record the
+  duration, tokens, cost and errors of every call. Prompts and replies are left out unless
+  you set `record_content=True`. Cost needs `pricing` in the config.
+- **Vendor features:** put them in `request_options`, e.g. `{"temperature": 0.2}`.
+- **Fallback:** `provider="fallback"` tries several providers in order. It moves on only for
+  temporary failures, so a bad API key is still reported.
+- **Tests:** `provider="mock"` needs no network, and `MockLLMProvider(replies=[...])`
+  follows a script.
+
+## Giving a model tools
+
+```python
+from agentcrux import run_tools, tool
+
+
+@tool
+def get_weather(city: str) -> str:
+    """Get the current weather.
+
+    Args:
+        city: The city's name.
+    """
+    return "18°C and sunny"
+
+
+@tool(needs_approval=True)
+def delete_file(path: str) -> str:
+    """Delete a file."""
+    ...
+
+
+def approve(call) -> bool:
+    return input(f"Run {call.name} with {call.arguments}? [y/N] ") == "y"
+
+
+run = run_tools(llm, "How warm is Oslo?", [get_weather, delete_file], approve=approve)
+print(run.text)
+```
+
+`run_tools()` calls the model, runs the tools it asks for, and repeats until it answers.
+`arun_tools()` is the async version. Type hints become the tool's schema and are checked on
+every call.
+
+> **Mark risky tools.** The model chooses when to call a tool and with what, and text it reads
+> along the way can influence it. Use `needs_approval=True` for anything that deletes, sends,
+> buys or can't be undone. agentcrux can't tell which tools those are.
+
+- **Hooks:** `before(call)` can change the arguments, or raise `ToolBlocked` to stop a call.
+  `after(call, result)` can change the result. Any other exception in a hook ends the run.
+- **Limits:** 10 rounds, 60 seconds per tool and 50,000 characters per result, set with
+  `max_rounds`, `timeout` and `max_result_chars`. Python can't stop a running function, so one
+  that times out may still finish.
+- **Parallel calls:** tools asked for together run at the same time. Pass `parallel=False` if
+  yours aren't thread-safe.
+- **Telemetry:** pass `observability` and `metrics` here too. Arguments and results are left
+  out unless you set `record_content=True`.
+
+### Showing progress
+
+`stream_tools()` and `astream_tools()` take the same arguments, and yield events as they happen:
+
+```python
+for event in stream_tools(llm, "How warm is Oslo?", [get_weather]):
+    if event.type == "text":
+        print(event.text, end="", flush=True)
+    elif event.type == "tool_start":
+        print(f"[running {event.call.name}]")
+```
+
+The other types are `tool_end`, with a `result`, and `done`, with the same `run` that
+`run_tools()` returns. If you stop reading, no further tools are run. In async code, wrap the
+stream in `contextlib.aclosing()` if you might stop early.
+
+### Tools from MCP servers
+
+```python
+from agentcrux.tools.mcp_provider import McpToolProvider  # pip install 'agentcrux[mcp]'
+
+with McpToolProvider(
+    command=["npx", "-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
+    prefix="files_",
+    trusted=["read_text_file", "list_directory"],
+) as files:
+    run = run_tools(llm, "What's in /tmp?", [files, get_weather], approve=approve)
+```
+
+For a server that is already running, use `url=` and `headers=` instead of `command=`.
+
+- **Approval:** every tool needs it unless you name it in `trusted`. The server's own claims
+  that a tool is harmless are ignored.
+- **Trust the server too:** one started with `command` is a program with your user's access to
+  this computer, and approval only covers what the model asks it to do. The names, descriptions
+  and results a server sends are also read by the model.
+- **Fewer tools:** `only=[...]` offers just those. Each tool's description is sent to the model
+  on every round, which costs tokens.
+- **Environment:** the program doesn't see your environment variables, apart from a few like
+  `PATH`. Pass what it needs with `env={...}`.
+- **Text only:** images and other files in results are mentioned to the model, but not shown.
+
+Examples: [`mcp_tools.py`](examples/mcp_tools.py), [`chat.py`](examples/chat.py), [`tool_use.py`](examples/tool_use.py),
+[`fallback.py`](examples/fallback.py).
+
+## Design
+
+Every layer has the same shape:
+
+| File | Role |
+| --- | --- |
+| `base.py` | The abstract base class and its data types |
+| `<name>_provider.py` | One implementation of that class |
+| `factory.py` | `get_<layer>_provider(config)`, which picks a provider by name |
+
+The `llm` and `tools` layers also let you run your own code before and after each call.
+
+Ground rules:
+
+- **No identity or tenancy.** No API takes a user or tenant.
+- **Small core.** Third-party SDKs are optional extras.
+- **Runs locally by default.** Every layer has a provider that needs no server.
+
+## Development
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest
+```
+
+## License
+
+[Apache 2.0](LICENSE)

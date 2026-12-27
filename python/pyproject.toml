@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentcrux"
+version = "0.0.1"
+description = "Build AI agents locally, with observability and metrics built in."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["pydantic>=2"]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2.22"]
+bedrock = ["boto3>=1.45"]
+gemini = ["google-genai>=3.11", "httpx>=0.28"]
+mcp = ["mcp>=2.4"]
+openai = ["openai>=3.72"]
+otel = [
+    "opentelemetry-sdk>=1.46",
+    "opentelemetry-exporter-otlp-proto-http>=1.46",
+]
+dev = ["agentcrux[anthropic,bedrock,gemini,mcp,openai,otel]", "pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentcrux"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B027"]  # shutdown() is optional for providers to implement

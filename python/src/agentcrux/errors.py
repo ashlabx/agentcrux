@@ -1,0 +1,61 @@
+"""Error types shared by every layer."""
+
+
+class AgentCruxError(Exception):
+    """Base class for every agentcrux error."""
+
+
+class ConfigError(AgentCruxError):
+    """The configuration is missing or malformed."""
+
+
+class UnknownProviderError(AgentCruxError):
+    """The configuration names a provider that its layer doesn't have."""
+
+
+class MissingDependencyError(AgentCruxError):
+    """A provider's optional dependency isn't installed."""
+
+
+class UnsafeTelemetryKeyError(AgentCruxError):
+    """A log field, span attribute or metric tag is named like a credential
+    (e.g. "api_key"). Only names are checked, never values."""
+
+
+class MissingAPIKeyError(AgentCruxError):
+    """No API key was found for a provider that needs one."""
+
+
+class LLMError(AgentCruxError):
+    """Base class for failed LLM calls. `__cause__` is the vendor's own error."""
+
+
+class LLMUnavailableError(LLMError):
+    """A temporary failure: a timeout, connection error, rate limit or server
+    error that outlasted the retries. The same call may work later or elsewhere."""
+
+
+class LLMRequestError(LLMError):
+    """The provider rejected the call, e.g. a bad API key, unknown model or
+    invalid argument. Repeating it won't help."""
+
+
+class LLMOutputError(LLMError):
+    """The model replied, but the reply isn't usable JSON for what was asked."""
+
+
+class ToolBlocked(AgentCruxError):
+    """Raise this in a `before` hook to stop a tool call. The model sees the reason."""
+
+
+class ToolConnectionError(AgentCruxError):
+    """An MCP server couldn't be reached, or the connection to it was lost."""
+
+
+class ToolRoundLimitError(AgentCruxError):
+    """The model still wanted tools when `max_rounds` was reached. The tools it
+    last asked for were not run. `messages` holds the conversation up to then."""
+
+    def __init__(self, max_rounds: int, messages: list) -> None:
+        super().__init__(f"the model was still asking for tools after {max_rounds} rounds")
+        self.messages = messages

@@ -1,0 +1,238 @@
+"""The LLM interface: messages in, a response or a stream out."""
+
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator, Iterator, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from ..errors import LLMRequestError
+
+StopReason = Literal["stop", "max_tokens", "tool_use", "refusal", "other"]
+
+
+class Tool(BaseModel):
+    """A function the model may ask to call. `input_schema` is a JSON Schema."""
+
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+
+
+class ToolCall(BaseModel):
+    """The model asking for a tool to be run."""
+
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+class Image(BaseModel):
+    """An image to send with a user message."""
+
+    media_type: Literal["image/png", "image/jpeg", "image/gif", "image/webp"]
+    data: bytes
+
+
+class NativeContent(BaseModel):
+    """A reply exactly as its vendor sent it, including parts that must be sent
+    back unchanged, such as thinking blocks. Other vendors ignore it."""
+
+    provider: str
+    content: Any
+
+
+class Message(BaseModel):
+    """One turn of a conversation. Build them with user(), tool() and
+    LLMResponse.to_message()."""
+
+    role: Literal["user", "assistant", "tool"]
+    content: str = ""
+    images: list[Image] = Field(default_factory=list)
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    tool_call_id: str | None = None
+    is_error: bool = False
+    native: NativeContent | None = None
+    """If set, the vendor it came from is sent this in place of `content`."""
+
+    @classmethod
+    def user(cls, content: str, images: Sequence[Image] = ()) -> "Message":
+        return cls(role="user", content=content, images=list(images))
+
+    @classmethod
+    def tool(cls, call: ToolCall, result: str, *, is_error: bool = False) -> "Message":
+        """The result of running `call`."""
+        return cls(role="tool", content=result, tool_call_id=call.id, is_error=is_error)
+
+
+class Usage(BaseModel):
+    """Tokens used by one call. `input_tokens` includes cached tokens, and
+    `output_tokens` includes thinking, whichever vendor is used."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+
+
+class LLMResponse(BaseModel):
+    """A complete reply."""
+
+    text: str
+    stop_reason: StopReason
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    """Tools to run. Only filled in when stop_reason is "tool_use", so calls
+    that were cut short are never here."""
+    output: Any = None
+    """The parsed reply, when output_schema was given."""
+    usage: Usage = Field(default_factory=Usage)
+    cost: float | None = None
+    """Set when the config has `pricing`."""
+    provider: str = ""
+    model: str = ""
+    native: NativeContent | None = None
+    raw: Any = Field(default=None, exclude=True, repr=False)
+    """The vendor SDK's own response object."""
+
+    def to_message(self) -> Message:
+        """This reply as a message, to add to the conversation."""
+        return Message(
+            role="assistant",
+            content=self.text,
+            tool_calls=self.tool_calls,
+            native=self.native,
+        )
+
+
+class StreamEvent(BaseModel):
+    """A piece of a streamed reply. The last event has the complete `response`."""
+
+    text: str = ""
+    response: LLMResponse | None = None
+
+
+@dataclass(frozen=True)
+class LLMRequest:
+    """The arguments of one call, as providers and hooks see them."""
+
+    messages: list[Message]
+    system: str | None = None
+    tools: list[Tool] | None = None
+    max_tokens: int | None = None
+    stop: list[str] | None = None
+    output_schema: dict[str, Any] | None = None
+    output_type: type[BaseModel] | None = None
+
+
+def _build_request(
+    messages: str | Sequence[Message],
+    system: str | None,
+    tools: Sequence[Tool] | None,
+    max_tokens: int | None,
+    stop: Sequence[str] | None,
+    output_schema: dict[str, Any] | type[BaseModel] | None,
+) -> LLMRequest:
+    if isinstance(messages, str):
+        messages = [Message.user(messages)]
+    if not messages:
+        raise LLMRequestError("messages is empty")
+    output_type = None
+    if isinstance(output_schema, type):
+        output_type = output_schema
+        output_schema = output_type.model_json_schema()
+    return LLMRequest(
+        messages=list(messages),
+        system=system,
+        tools=list(tools) if tools else None,
+        max_tokens=max_tokens,
+        stop=list(stop) if stop else None,
+        output_schema=output_schema,
+        output_type=output_type,
+    )
+
+
+class LLMProvider(ABC):
+    """Anything that can answer a conversation.
+
+    Every method takes the same arguments:
+        messages       a string, or a list of Message
+        system         instructions for the model
+        tools          tools the model may ask to call
+        max_tokens     overrides the config
+        stop           strings that end the reply
+        output_schema  a pydantic model or JSON Schema the reply must match;
+                       the result is in `response.output`
+
+    To add a vendor, subclass LLMBackend, which handles telemetry and parsing.
+    """
+
+    def complete(
+        self,
+        messages: str | Sequence[Message],
+        *,
+        system: str | None = None,
+        tools: Sequence[Tool] | None = None,
+        max_tokens: int | None = None,
+        stop: Sequence[str] | None = None,
+        output_schema: dict[str, Any] | type[BaseModel] | None = None,
+    ) -> LLMResponse:
+        """Get a complete reply."""
+        return self.call(_build_request(messages, system, tools, max_tokens, stop, output_schema))
+
+    async def acomplete(
+        self,
+        messages: str | Sequence[Message],
+        *,
+        system: str | None = None,
+        tools: Sequence[Tool] | None = None,
+        max_tokens: int | None = None,
+        stop: Sequence[str] | None = None,
+        output_schema: dict[str, Any] | type[BaseModel] | None = None,
+    ) -> LLMResponse:
+        """Async version of complete()."""
+        return await self.acall(
+            _build_request(messages, system, tools, max_tokens, stop, output_schema)
+        )
+
+    def stream(
+        self,
+        messages: str | Sequence[Message],
+        *,
+        system: str | None = None,
+        tools: Sequence[Tool] | None = None,
+        max_tokens: int | None = None,
+        stop: Sequence[str] | None = None,
+        output_schema: dict[str, Any] | type[BaseModel] | None = None,
+    ) -> Iterator[StreamEvent]:
+        """Get a reply as it is written."""
+        return self.call_stream(
+            _build_request(messages, system, tools, max_tokens, stop, output_schema)
+        )
+
+    def astream(
+        self,
+        messages: str | Sequence[Message],
+        *,
+        system: str | None = None,
+        tools: Sequence[Tool] | None = None,
+        max_tokens: int | None = None,
+        stop: Sequence[str] | None = None,
+        output_schema: dict[str, Any] | type[BaseModel] | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        """Async version of stream()."""
+        return self.acall_stream(
+            _build_request(messages, system, tools, max_tokens, stop, output_schema)
+        )
+
+    @abstractmethod
+    def call(self, request: LLMRequest) -> LLMResponse: ...
+
+    @abstractmethod
+    async def acall(self, request: LLMRequest) -> LLMResponse: ...
+
+    @abstractmethod
+    def call_stream(self, request: LLMRequest) -> Iterator[StreamEvent]: ...
+
+    @abstractmethod
+    def acall_stream(self, request: LLMRequest) -> AsyncIterator[StreamEvent]: ...
