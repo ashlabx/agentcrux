@@ -148,7 +148,10 @@ def test_importing_agentcrux_loads_no_vendor_sdk():
 @pytest.mark.parametrize("name", ["chat", "mcp_tools", "quickstart", "telemetry", "tool_use"])
 def test_offline_examples_run(name):
     example = Path(__file__).parent.parent / "examples" / f"{name}.py"
-    result = subprocess.run([sys.executable, example], capture_output=True, text=True, check=True)
+    result = subprocess.run(
+        [sys.executable, example], capture_output=True, text=True, stdin=subprocess.DEVNULL
+    )
+    assert result.returncode == 0, result.stderr
     assert result.stdout.strip()
 
 

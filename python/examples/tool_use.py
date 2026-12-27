@@ -27,9 +27,10 @@ def send_email(to: str, body: str) -> str:
 
 
 def approve(call: ToolCall) -> bool:
-    if not sys.stdin.isatty():
+    try:
+        return input(f"Run {call.name} with {call.arguments}? [y/N] ").lower() == "y"
+    except EOFError:  # nobody is there to answer
         return False
-    return input(f"Run {call.name} with {call.arguments}? [y/N] ").lower() == "y"
 
 
 if len(sys.argv) > 2:
