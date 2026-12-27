@@ -147,6 +147,7 @@ def test_a_crashed_server_is_restarted_but_the_call_is_not_repeated():
 
 def test_a_slow_tool_times_out(where):
     with McpToolProvider(**where, trusted=["slow"], only=["slow"]) as tools:
+        tools.list_tools()  # connects, which can take a while
         start = time.perf_counter()
         outcome = run_tools(script(call("slow"), "ok"), "Go", tools, timeout=0.3)
         assert time.perf_counter() - start < 2.5
