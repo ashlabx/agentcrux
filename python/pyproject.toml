@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentcrux"
-version = "0.0.12"
+version = "0.0.13"
 description = "Build AI agents locally, with observability and metrics built in."
 readme = "README.md"
 requires-python = ">=3.11"
