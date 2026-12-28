@@ -10,7 +10,7 @@ import pytest
 PYTHON = Path(__file__).parent.parent
 ROOT = PYTHON.parent
 SITE = "https://github.com/ashlabx/agentcrux/"
-PAGES = [*sorted((PYTHON / "docs").glob("*.md")), PYTHON / "README.md", *sorted(ROOT.glob("*.md"))]
+PAGES = [*sorted((PYTHON / "docs").rglob("*.md")), PYTHON / "README.md", *sorted(ROOT.glob("*.md"))]
 
 pages = pytest.mark.parametrize("page", PAGES, ids=lambda page: f"{page.parent.name}/{page.name}")
 
@@ -68,6 +68,15 @@ def test_every_page_is_listed():
             assert f"docs/{page.name})" in read(PYTHON / "README.md")
 
 
+def test_every_use_case_is_listed():
+    folder = PYTHON / "docs" / "use-cases"
+    for page in folder.glob("*.md"):
+        if page.name != "README.md":
+            assert f"]({page.name})" in read(folder / "README.md")
+            assert f"docs/use-cases/{page.name})" in read(ROOT / "README.md")
+            assert f"docs/use-cases/{page.name})" in read(PYTHON / "README.md")
+
+
 @pytest.mark.parametrize("readme", [ROOT / "README.md", PYTHON / "README.md"])
 def test_the_first_program_matches_the_example(readme):
     example = read(PYTHON / "examples" / "quickstart.py")
@@ -85,3 +94,9 @@ def test_the_first_assistant_matches_the_example():
     assert blocks(page, "python") == [read(folder / "assistant.py"), read(folder / "check.py")]
     files = [read(folder / "docs" / name) for name in ("returns.md", "delivery.md")]
     assert blocks(page, "markdown") == files
+
+
+def test_the_comparison_matches_the_example():
+    page = PYTHON / "docs" / "use-cases" / "compare-models.md"
+    example = PYTHON / "examples" / "shop_assistant" / "compare_prompts.py"
+    assert blocks(page, "python") == [read(example)]

@@ -5,6 +5,7 @@ New here? [Run your first agent](../README.md#start-here), then build an assista
 **Start**
 
 - [Build your first assistant](first-assistant.md): from your own files, with a test, in about ten minutes
+- [Use cases](use-cases/README.md): what you can do with it, each with a real run
 
 **Basics**
 

@@ -11,6 +11,16 @@ call, token and cost can be recorded, with no extra service to run.
 > **Early version.** It works, but updates may change how things are used, so your code may need
 > small changes when you upgrade.
 
+## What you can do with it
+
+| | |
+| --- | --- |
+| [**Does my agent really answer from my files?**](python/docs/use-cases/test-your-agent.md) | Test any agent on questions with proof, and catch made-up quotes |
+| [**Can I ask questions about my files without sending them anywhere?**](python/docs/use-cases/private-assistant.md) | An assistant that runs entirely on your computer |
+| [**Which prompt or model is better, and what does it cost?**](python/docs/use-cases/compare-models.md) | Two versions side by side, on the same questions |
+
+Each page shows a real run, and where it falls short.
+
 ## Start here
 
 This agent runs entirely on your computer. You need Python 3.11 or later and
