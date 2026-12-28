@@ -91,6 +91,15 @@ class Cut(BaseModel):
     """What the model is told about the others."""
 
 
+class Pause(BaseModel):
+    """Marks a reply whose tool calls are waiting for a person's approval."""
+
+    waiting: list[ToolCall]
+    """The calls to approve, with the arguments they would run with."""
+    claimed: bool = False
+    """Set by ConversationProvider.claim() when someone goes on with it."""
+
+
 class Message(BaseModel):
     """One turn of a conversation. Build them with user(), tool() and
     LLMResponse.to_message()."""
@@ -105,6 +114,8 @@ class Message(BaseModel):
     """If set, the vendor it came from is sent this in place of `content`."""
     cut: Cut | None = None
     """Set by the context layer when the conversation got too long."""
+    pause: Pause | None = None
+    """Set by run_tools() when it stopped to wait for approval."""
 
     @classmethod
     def user(cls, content: str, images: Sequence[Image] = ()) -> "Message":

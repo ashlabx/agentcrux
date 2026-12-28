@@ -15,6 +15,8 @@ chats.save(chat, run.messages)
 - **Another file:** `ConversationsLayerConfig(path="~/chats.db")`.
 - **Two programs at once:** if someone else saved the chat after you loaded it, `save()` raises
   `ConversationConflictError` and changes nothing. Load it again and retry.
+- **Waiting for approval:** `chat.pending` lists the tool calls that someone still has to approve.
+  See [Approving later](tools.md#approving-later).
 - **Finding and deleting:** `recent()` lists the latest chats, and `delete(id)` removes one.
 - **Async:** `aload()`, `asave()`, `arecent()` and `adelete()`.
 - **Privacy:** the file holds everything in the chat, tool results included, and isn't

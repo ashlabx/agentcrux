@@ -59,7 +59,7 @@ class AgentTool(FunctionTool):
             for option in _INHERITED:
                 if options.get(option) is None:
                     options[option] = getattr(parent, option)
-        runner = Runner(self._llm, **options, parent=parent)
+        runner = Runner(self._llm, **options, parent=parent, can_pause=False)
         outer = agent_name.get()
         name = agent_name.set(f"{outer}/{self.name}" if outer else self.name)
         calling = calling_run.set(None)
@@ -110,7 +110,8 @@ def agent_tool(
     `approve` which agent is calling.
 
     If it fails, the main agent is told and carries on. An error in a hook or in the
-    configuration ends the main run instead.
+    configuration ends the main run instead. It can't be paused halfway, so `approve`
+    may not return LATER for the tools it uses.
 
     It can also be called like a function: researcher("When was Oslo founded?").
     """

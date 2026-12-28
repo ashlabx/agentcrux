@@ -4,7 +4,8 @@ Each call goes through these steps:
     1. check the arguments
     2. `before` may change the arguments, or raise ToolBlocked
     3. check the arguments again, if they changed
-    4. `approve`, for tools that need it
+    4. `approve`, for tools that need it. If it changes the arguments, `before`
+       checks them again
     5. run the tool
     6. `after` may change the result
     7. shorten the result, and send it to the model
@@ -12,6 +13,9 @@ Each call goes through these steps:
 Steps 1-4 happen for every call in a round before any tool runs. They and step 6
 handle one call at a time, so hooks needn't be thread-safe. The tools themselves
 run at the same time, unless `parallel=False`.
+
+If `approve` returns LATER, the run ends after step 4 with nothing of that round
+run. Given the same messages again, it goes on from step 1 of that round.
 
 Streaming adds events along the way but follows the same steps.
 
@@ -22,11 +26,19 @@ check never lets a call through. In an agent_tool(), it ends the main run too.
 import asyncio
 import threading
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Iterator, Sequence
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Generator,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from concurrent.futures import wait
 from contextlib import suppress
 from contextvars import Context, ContextVar, copy_context
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict, Unpack
 
 from pydantic import BaseModel
@@ -44,9 +56,11 @@ from ..errors import (
     ToolRoundLimitError,
 )
 from ..llm import LLMProvider, LLMResponse, Message, Tool, ToolCall, Usage
+from ..llm.base import Pause
 from ..metrics import MetricsProvider, NoopMetricsProvider
 from ..observability import NoopObservabilityProvider, ObservabilityProvider, Span
 from ._threads import in_thread
+from .approval import LATER, Approve, Decision, Edit, Reject, Respond
 from .base import InvalidArguments, ToolProvider, ToolResult
 from .function_tool import FunctionTool
 from .local_provider import LocalToolProvider
@@ -54,7 +68,6 @@ from .local_provider import LocalToolProvider
 Tools = ToolProvider | Sequence[ToolProvider | FunctionTool | Callable[..., Any]]
 BeforeTool = Callable[[ToolCall], dict[str, Any] | None | Awaitable[dict[str, Any] | None]]
 AfterTool = Callable[[ToolCall, ToolResult], ToolResult | None | Awaitable[ToolResult | None]]
-Approve = Callable[[ToolCall], bool | Awaitable[bool]]
 
 
 @dataclass(frozen=True)
@@ -62,7 +75,7 @@ class ToolRun:
     """The outcome of run_tools()."""
 
     response: LLMResponse
-    """The model's final reply."""
+    """The model's final reply, or the one that asked for the `pending` calls."""
     messages: list[Message]
     """The whole conversation, ready to be continued."""
     rounds: int
@@ -71,6 +84,10 @@ class ToolRun:
     """Tokens used by all rounds together, and by any summaries and agent tools."""
     cost: float | None
     """Cost of the same calls, when the LLM config has `pricing`."""
+    pending: list[ToolCall] = field(default_factory=list)
+    """Calls that wait for approval, because `approve` returned LATER. If there
+    are any, the model hasn't answered yet. Call run_tools() with `messages` and
+    `decisions` to go on."""
 
     @property
     def text(self) -> str:
@@ -90,7 +107,8 @@ class ToolEvent:
     tool_start  `call` was checked and approved, and is about to run
     tool_end    `call` has a `result`, as `after` left it. Calls that were
                 rejected have this event only
-    done        the model has answered, and `run` is what run_tools() returns
+    done        the model has answered, or the run has paused, and `run` is what
+                run_tools() returns
     """
 
     type: Literal["text", "tool_start", "tool_end", "done"]
@@ -108,6 +126,7 @@ class ToolOptions(TypedDict, total=False):
     stop: Sequence[str] | None
     output_schema: dict[str, Any] | type[BaseModel] | None
     approve: Approve | None
+    decisions: Mapping[str, Decision] | None
     before: BeforeTool | None
     after: AfterTool | None
     max_rounds: int
@@ -143,6 +162,12 @@ class _Step:
     passed_before: bool = False
     fatal: Exception | None = None
     """An error that ends the run."""
+    waiting: bool = False
+    """Whether nobody has approved or rejected it yet."""
+    decided: bool = False
+    """Whether the answer came from `decisions`."""
+    edited: dict[str, Any] = field(default_factory=dict)
+    """The arguments a person changed."""
 
 
 def _split(tools: Tools) -> list[ToolProvider]:
@@ -201,6 +226,7 @@ class Runner:
         stop: Sequence[str] | None = None,
         output_schema: dict[str, Any] | type[BaseModel] | None = None,
         approve: Approve | None = None,
+        decisions: Mapping[str, Decision] | None = None,
         before: BeforeTool | None = None,
         after: AfterTool | None = None,
         max_rounds: int = 10,
@@ -212,6 +238,7 @@ class Runner:
         observability: ObservabilityProvider | None = None,
         metrics: MetricsProvider | None = None,
         parent: "Runner | None" = None,
+        can_pause: bool = True,
     ) -> None:
         if max_rounds < 1:
             raise ConfigError("max_rounds must be at least 1")
@@ -223,6 +250,11 @@ class Runner:
             "output_schema": output_schema,
         }
         self.approve = approve
+        self.decisions = dict(decisions or {})
+        self.can_pause = can_pause
+        self.asked: dict[str, ToolCall] = {}
+        """The calls this conversation was paused for."""
+        self.pending: list[ToolCall] = []
         self.before = before
         self.after = after
         self.max_rounds = max_rounds
@@ -254,7 +286,8 @@ class Runner:
         self,
         messages: str | Sequence[Message],
         offers: list[tuple[ToolProvider, list[Tool]]],
-    ) -> None:
+    ) -> list[ToolCall]:
+        """Returns the calls to go on with, if the conversation was paused."""
         self.messages = [Message.user(messages)] if isinstance(messages, str) else list(messages)
         if not self.messages:
             raise LLMRequestError("messages is empty")
@@ -270,6 +303,32 @@ class Runner:
                 raise ConfigError(
                     f"these tools need approval, so pass `approve`: {', '.join(names)}"
                 )
+        return self.resume()
+
+    def resume(self) -> list[ToolCall]:
+        *earlier, last = self.messages
+        if any(message.pause for message in earlier):
+            raise LLMRequestError(
+                "the conversation is waiting for approval of a tool call, so nothing can be "
+                "added to it yet"
+            )
+        if last.pause:
+            self.asked = {call.id: call for call in last.pause.waiting}
+            self.messages = [*earlier, last.model_copy(update={"pause": None})]
+        if unknown := self.decisions.keys() - self.asked.keys():
+            raise ConfigError(f"no call is waiting for these decisions: {', '.join(unknown)}")
+        return last.tool_calls if last.pause else []
+
+    def paused(self, steps: list[_Step]) -> bool:
+        """Stop here if someone still has to approve a call."""
+        if not any(step.waiting for step in steps):
+            return False
+        # Decisions that were passed in aren't kept, so those calls are asked about again.
+        self.pending = [step.call for step in steps if step.waiting or step.decided]
+        pause = Pause(waiting=self.pending)
+        self.messages[-1] = self.messages[-1].model_copy(update={"pause": pause})
+        self.observability.log_event("agent.paused", waiting=len(self.pending), **agent_tag())
+        return True
 
     def trimmed(self, trimmed: Trimmed) -> None:
         self.messages = trimmed.messages
@@ -299,13 +358,21 @@ class Runner:
             }
         )
         costs = [response.cost for response in calls if response.cost is not None]
-        span.set(rounds=len(self.responses), stop_reason=self.responses[-1].stop_reason)
+        if self.responses:
+            response = self.responses[-1]
+        else:  # it was paused again before the model was called
+            last = self.messages[-1]
+            response = LLMResponse(
+                text=last.content, stop_reason="tool_use", tool_calls=last.tool_calls
+            )
+        span.set(rounds=len(self.responses), stop_reason=response.stop_reason)
         return ToolRun(
-            response=self.responses[-1],
+            response=response,
             messages=self.messages,
             rounds=len(self.responses),
             usage=usage,
             cost=sum(costs) if costs else None,
+            pending=self.pending,
         )
 
     def run_hooks(self, context: Context, steps: Generator[Any, Any, Any]) -> Any:
@@ -355,12 +422,64 @@ class Runner:
                 call = call.model_copy(update={"arguments": arguments})
 
         step = _Step(call, provider, passed_before=True)
-        if provider.needs_approval(call.name):
-            approved = yield self.approve(call.model_copy(deep=True))
-            if approved is not True:
-                message = "The user declined this call."
-                step.result = ToolResult(output=message, error="declined")
+        if provider.needs_approval(call.name) or call.id in self.asked:
+            decision = self.decided(call)
+            step.decided = decision is not None
+            if decision is None:
+                if self.approve is None:
+                    raise ConfigError(f"tool {call.name!r} needs approval, so pass `approve`")
+                decision = yield self.approve(call.model_copy(deep=True))
+            yield from self.follow(step, decision)
         return step
+
+    def decided(self, call: ToolCall) -> Decision | None:
+        """The answer in `decisions`, if it is about this very call."""
+        decision = self.decisions.get(call.id)
+        runs = decision is True or isinstance(decision, Edit)
+        if runs and call.arguments != self.asked[call.id].arguments:
+            return None  # `before` now gives other arguments than were approved
+        return decision
+
+    def follow(self, step: _Step, decision: Decision) -> Generator[Any, Any, None]:
+        """Do what a person decided about a call."""
+        if decision is LATER:
+            if not self.can_pause:
+                raise ConfigError(
+                    f"`approve` returned LATER for tool {step.call.name!r}, but an agent_tool() "
+                    "can't pause. Ask before giving it a task, with needs_approval=True"
+                )
+            step.waiting = True
+        elif isinstance(decision, Edit):
+            yield from self.edit(step, decision.arguments)
+        elif isinstance(decision, Respond):
+            step.result = ToolResult(output=decision.text)
+        elif decision is not True:
+            message = "The user declined this call."
+            if isinstance(decision, Reject):
+                message = f"The user declined this call: {decision.reason}"
+            step.result = ToolResult(output=message, error="declined")
+
+    def edit(self, step: _Step, changes: dict[str, Any]) -> Generator[Any, Any, None]:
+        name = step.call.name
+        try:
+            arguments = step.provider.check_arguments(name, {**step.call.arguments, **changes})
+        except InvalidArguments as exc:
+            raise ConfigError(f"Edit gave tool {name!r} invalid arguments: {exc}") from exc
+        step.edited = changes
+        step.call = step.call.model_copy(update={"arguments": arguments})
+        if self.before:
+            seen = step.call.model_copy(deep=True)
+            try:
+                returned = yield self.before(seen)
+            except ToolBlocked as exc:
+                message = f"This call was blocked: {exc}"
+                step.result = ToolResult(output=message, error="blocked")
+                step.passed_before = False
+                return
+            if (seen.arguments if returned is None else returned) != arguments:
+                # Nobody has approved what it would run with now.
+                message = "This call was blocked: a check didn't accept the user's changes."
+                step.result = ToolResult(output=message, error="blocked")
 
     def finish(self, step: _Step) -> Generator[Any, Any, ToolEvent]:
         """Steps 6 and 7."""
@@ -373,19 +492,24 @@ class Runner:
                 f"{text[: self.max_result_chars]}\n"
                 f"[Shortened: the first {self.max_result_chars} of {len(text)} characters.]"
             )
+        if step.edited:
+            changes = _to_text(step.edited)
+            text = f"[The user changed these arguments of the call: {changes}]\n{text}"
         self.messages.append(Message.tool(step.call, text, is_error=result.error is not None))
         return ToolEvent("tool_end", call=step.call, result=result)
 
-    def count(self, step: _Step) -> None:
+    def count(self, step: _Step, status: str = "ok") -> None:
         # A made-up name mustn't create a new metric series.
         name = step.call.name if step.call.name in self.providers else "unknown"
         self.metrics.increment(
-            "tool.calls", tool=name, status=step.result.error or "ok", **agent_tag()
+            "tool.calls", tool=name, status=step.result.error or status, **agent_tag()
         )
 
     def reject(self, step: _Step) -> None:
         """Record a call that never ran."""
-        self.count(step)
+        self.count(step, "answered")
+        if step.result.error is None:
+            return
         self.observability.log_event(
             "tool.rejected",
             level="WARNING",
@@ -501,23 +625,27 @@ class Runner:
     def events(
         self, messages: str | Sequence[Message], tools: Tools, *, streaming: bool
     ) -> Iterator[ToolEvent]:
-        self.start(messages, [(p, p.list_tools()) for p in _split(tools)])
+        calls = self.start(messages, [(p, p.list_tools()) for p in _split(tools)])
         with in_own_context(self.agent_span()) as (context, span):
             while True:
-                request = {"tools": self.tools, **self.request}
-                if self.context:
-                    sizes = {"system": self.request["system"], "tools": self.tools}
-                    self.trimmed(context.run(self.context.trim, self.messages, **sizes))
-                if streaming:
-                    response = yield from self.stream_reply(context, request)
-                else:
-                    response = context.run(self.llm.complete, self.messages, **request)
-                if not self.take(response):
+                if not calls:
+                    request = {"tools": self.tools, **self.request}
+                    if self.context:
+                        sizes = {"system": self.request["system"], "tools": self.tools}
+                        self.trimmed(context.run(self.context.trim, self.messages, **sizes))
+                    if streaming:
+                        response = yield from self.stream_reply(context, request)
+                    else:
+                        response = context.run(self.llm.complete, self.messages, **request)
+                    if not self.take(response):
+                        yield ToolEvent("done", run=self.outcome(span))
+                        return
+                    calls = response.tool_calls
+                steps = [self.run_hooks(context, self.prepare(call)) for call in calls]
+                calls = []
+                if self.paused(steps):
                     yield ToolEvent("done", run=self.outcome(span))
                     return
-                steps = [
-                    self.run_hooks(context, self.prepare(call)) for call in response.tool_calls
-                ]
                 ready = self.ready(steps)
                 for step in ready:
                     yield ToolEvent("tool_start", call=step.call)
@@ -551,23 +679,25 @@ class Runner:
         emit: Callable[[ToolEvent], Awaitable[None]] | None = None,
     ) -> ToolRun | None:
         """The async loop. Streams if given `emit`, which may raise _Stopped."""
-        self.start(messages, [(p, await p.alist_tools()) for p in _split(tools)])
+        calls = self.start(messages, [(p, await p.alist_tools()) for p in _split(tools)])
         with self.agent_span() as span, suppress(_Stopped):
             while True:
-                request = {"tools": self.tools, **self.request}
-                if self.context:
-                    sizes = {"system": self.request["system"], "tools": self.tools}
-                    self.trimmed(await self.context.atrim(self.messages, **sizes))
-                if emit:
-                    response = await self.astream_reply(request, emit)
-                else:
-                    response = await self.llm.acomplete(self.messages, **request)
-                if not self.take(response):
-                    run = self.outcome(span)
+                if not calls:
+                    request = {"tools": self.tools, **self.request}
+                    if self.context:
+                        sizes = {"system": self.request["system"], "tools": self.tools}
+                        self.trimmed(await self.context.atrim(self.messages, **sizes))
                     if emit:
-                        await emit(ToolEvent("done", run=run))
-                    return run
-                steps = [await self.arun_hooks(self.prepare(call)) for call in response.tool_calls]
+                        response = await self.astream_reply(request, emit)
+                    else:
+                        response = await self.llm.acomplete(self.messages, **request)
+                    if not self.take(response):
+                        return await self.done(span, emit)
+                    calls = response.tool_calls
+                steps = [await self.arun_hooks(self.prepare(call)) for call in calls]
+                calls = []
+                if self.paused(steps):
+                    return await self.done(span, emit)
                 ready = self.ready(steps)
                 for step in ready if emit else ():
                     await emit(ToolEvent("tool_start", call=step.call))
@@ -577,6 +707,14 @@ class Runner:
                     if emit:
                         await emit(event)
         return None
+
+    async def done(
+        self, span: Span, emit: Callable[[ToolEvent], Awaitable[None]] | None
+    ) -> ToolRun:
+        run = self.outcome(span)
+        if emit:
+            await emit(ToolEvent("done", run=run))
+        return run
 
     async def astream_reply(
         self, request: dict[str, Any], emit: Callable[[ToolEvent], Awaitable[None]]
@@ -603,6 +741,7 @@ def run_tools(
     stop: Sequence[str] | None = None,
     output_schema: dict[str, Any] | type[BaseModel] | None = None,
     approve: Approve | None = None,
+    decisions: Mapping[str, Decision] | None = None,
     before: BeforeTool | None = None,
     after: AfterTool | None = None,
     max_rounds: int = 10,
@@ -617,7 +756,12 @@ def run_tools(
     """Ask a model something, and run the tools it asks for until it answers.
 
     tools             functions, or tool providers, or a mix
-    approve           approve(call) returns True to allow a tool that needs approval
+    approve           approve(call) returns True to allow a tool that needs approval,
+                      Edit(...) to allow it with other arguments, Reject(...) or
+                      Respond(...) to answer in its place, or LATER to pause the run.
+                      Anything else declines it
+    decisions         the same answers for a run that was paused, by the id of each
+                      call in `pending`. `approve` is asked about the others
     before            before(call) may return new arguments, or raise ToolBlocked
     after             after(call, result) may return a new result. It runs for
                       every call that `before` let through, even if it was
@@ -640,6 +784,7 @@ def run_tools(
         stop=stop,
         output_schema=output_schema,
         approve=approve,
+        decisions=decisions,
         before=before,
         after=after,
         max_rounds=max_rounds,
