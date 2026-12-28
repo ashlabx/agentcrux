@@ -1,7 +1,11 @@
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from agentcrux.cli import main
-from agentcrux.errors import ConfigError
+from agentcrux.errors import ConfigError, DocumentError, LLMRequestError, LLMUnavailableError
 from agentcrux.evaluation import Answer, DraftedCases, MockJudgeProvider, draft_cases, quotes_from
 from agentcrux.llm import MockLLMProvider
 
@@ -46,20 +50,18 @@ def test_only_proven_questions_are_kept(docs):
 
 
 def test_explanations_are_judged(docs):
-    both = dict(WHY, question="Both?", must_have=["Sam"])
-    other = dict(WHY, question="Why not?")
     llm = MockLLMProvider(
         replies=[
-            {"cases": [WHY, both, other]},
+            {"cases": [WHY, dict(WHY, question="Why not?")]},
             {"answers": []},
             {"answers": ["It is up to Sam", "No idea"]},
             {"reason": "It does", "passed": True},
             {"reason": "It doesn't", "passed": False},
         ]
     )
-    found = draft_cases(llm, docs, count=3)
+    found = draft_cases(llm, docs, count=2)
     assert [each.question for each in found.cases] == ["Why so long?"]
-    assert list(found.rejected) == ["Both?", "Why not?"]
+    assert list(found.rejected) == ["Why not?"]
 
     assert found.to_cases() == []
     found.cases[0].approved = True
@@ -69,19 +71,35 @@ def test_explanations_are_judged(docs):
     assert not ready.checks[0].check(Answer("Why so long?", "Sam decides")).passed
 
 
+def test_facts_come_before_a_rule_if_there_are_both(docs):
+    good = dict(case(), rule="Says 14 days")
+    bad = dict(WHY, must_have=["a manager"])
+    replies = [
+        {"cases": [good, bad]},
+        {"answers": []},
+        {"answers": ["14 days", "Sam does"]},
+        {"reason": "It does", "passed": True},
+    ]
+    found = draft_cases(MockLLMProvider(replies=replies), docs, count=2)
+    assert [(each.must_have, bool(each.rule)) for each in found.cases] == [
+        (["14"], False),
+        ([], True),
+    ]
+
+
 def test_the_command_says_what_was_not_checked(docs, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     cases = [dict(each, source="a", approved=True) for each in (case(), WHY)]
     (tmp_path / "tests.json").write_text(DraftedCases(cases=cases).model_dump_json())
     (tmp_path / "bot.py").write_text("def ask(question): return '14, says Sam'")
-    assert main(["check", "bot.py:ask"]) == 1
+    assert main(["check", "bot.py:ask", "--no-quotes"]) == 1
     shown = capsys.readouterr().out
     assert "1 of 1 passed" in shown
     assert "NOT CHECKED  Why so long?" in shown
 
     llm = MockLLMProvider(replies=[{"reason": "It does", "passed": True}])
     monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
-    assert main(["check", "bot.py:ask", "--judge", "mock"]) == 0
+    assert main(["check", "bot.py:ask", "--no-quotes", "--judge", "mock"]) == 0
     assert "2 of 2 passed" in capsys.readouterr().out
 
 
@@ -171,7 +189,7 @@ def test_the_command(docs, tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.count("without the file") == 1
     saved = DraftedCases.model_validate_json((tmp_path / "tests.json").read_text("utf-8"))
     assert [each.question for each in saved.cases] == ["How long?"]
-    assert main(["check", "bot.py:ask", "--quotes", "docs"]) == 0
+    assert main(["check", "bot.py:ask"]) == 0
     assert "1 of 1 passed" in capsys.readouterr().out
     (tmp_path / "bad.py").write_text("def ask(question): return '15'")
     assert main(["check", "bad.py:ask"]) == 1
@@ -192,3 +210,142 @@ def test_what_an_answer_needs(needed, answer, passes):
     drafted = dict(case(must_have=[needed]), source="a", approved=True)
     [ready] = DraftedCases(cases=[drafted]).to_cases()
     assert ready.checks[0].check(Answer("?", answer)).passed == passes
+
+
+def approve(file, docs="docs"):
+    cases = [dict(case(), source="refunds.md", approved=True)]
+    file.write_text(DraftedCases(cases=cases, docs=docs).model_dump_json())
+
+
+def test_answers_must_quote_the_files(docs, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    approve(tmp_path / "tests.json")
+    (tmp_path / "bot.py").write_text("def ask(question): return '14 days'")
+    assert main(["check", "bot.py:ask", "--no-quotes"]) == 0
+    assert "Tell the agent" not in capsys.readouterr().out
+    assert main(["check", "bot.py:ask"]) == 1
+    assert "Tell the agent to quote your files" in capsys.readouterr().out
+
+    approve(tmp_path / "tests.json", docs="moved")
+    (tmp_path / "bot.py").write_text("def ask(question): return '\"They take 14 days\"'")
+    assert main(["check", "bot.py:ask"]) == 2
+    assert main(["check", "bot.py:ask", "--docs", "docs"]) == 0
+    approve(tmp_path / "tests.json", docs="")
+    assert main(["check", "bot.py:ask"]) == 2
+    assert "--docs" in capsys.readouterr().err
+
+
+def test_the_files_are_found_from_another_folder(docs, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "kept").mkdir()
+    replies = [{"cases": [case()]}, {"answers": []}, {"answers": ["14"]}]
+    llm = MockLLMProvider(replies=replies)
+    monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
+    file = tmp_path / "kept" / "tests.json"
+    assert main(["draft", str(docs), "--model", "mock", "--tests", str(file)]) == 0
+    found = DraftedCases.model_validate_json(file.read_text("utf-8"))
+    assert found.docs == "../docs"
+    found.cases[0].approved = True
+    file.write_text(found.model_dump_json(), "utf-8")
+    (tmp_path / "bot.py").write_text("def ask(question): return '\"They take 14 days\"'")
+    monkeypatch.chdir(docs)
+    assert main(["check", str(tmp_path / "bot.py:ask"), "--tests", str(file)]) == 0
+
+
+def test_review_can_stop_and_go_on(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["review"]) == 2
+    assert "agentcrux draft" in capsys.readouterr().err
+    (tmp_path / "tests.json").write_text("[]")
+    assert main(["review"]) == 2
+    cases = [dict(case(name), source="a") for name in ("One?", "Two?", "Three?")]
+    (tmp_path / "tests.json").write_text(DraftedCases(cases=cases).model_dump_json())
+
+    def approved():
+        text = (tmp_path / "tests.json").read_text("utf-8")
+        return [
+            each.question for each in DraftedCases.model_validate_json(text).cases if each.approved
+        ]
+
+    def answer(replies):
+        waiting = iter(replies)
+
+        def read(prompt):
+            try:
+                return next(waiting)
+            except StopIteration:
+                raise EOFError from None
+
+        monkeypatch.setattr("builtins.input", read)
+
+    answer(["later", "yes", "q"])
+    assert main(["review"]) == 0
+    assert approved() == ["Two?"]
+    assert "--judge" not in capsys.readouterr().out
+    answer(["y"])  # and then the input ends
+    assert main(["review"]) == 0
+    assert approved() == ["One?", "Two?"]
+
+
+def test_a_failure_does_not_lose_what_was_drafted(docs):
+    (docs / "returns.md").write_text("They take 30 days")
+
+    class Failing(MockLLMProvider):
+        fail_at = 3
+        error = LLMUnavailableError("busy")
+
+        def call(self, request):
+            if len(self.requests) >= self.fail_at:
+                raise self.error
+            return super().call(request)
+
+    replies = [{"cases": [case()]}, {"answers": []}, {"answers": ["14"]}]
+    found = draft_cases(Failing(replies=replies), docs, count=2)
+    assert len(found.cases) == 1
+    assert found.skipped == {"returns.md": "the model failed: busy"}
+
+    llm = Failing(replies=replies)
+    llm.fail_at = 0
+    with pytest.raises(LLMUnavailableError):
+        draft_cases(llm, docs, count=2)
+    llm.error = LLMRequestError("bad key")
+    with pytest.raises(LLMRequestError):
+        draft_cases(llm, docs, count=2)
+
+
+def test_what_cannot_be_drafted(docs, tmp_path):
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(DocumentError):
+        draft_cases(MockLLMProvider(), tmp_path / "empty")
+    with pytest.raises(DocumentError):
+        quotes_from(tmp_path / "missing")
+    with pytest.raises(ConfigError):
+        draft_cases(MockLLMProvider(), docs, count=0)
+
+
+def test_the_example_runs():
+    example = Path(__file__).parent.parent / "examples" / "document_tests.py"
+    result = subprocess.run([sys.executable, example], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert "How many days do I have to return an unused lamp? (can be guessed)" in result.stdout
+    assert "2 of 2 passed" in result.stdout and "0 of 2 passed" in result.stdout
+
+
+def test_the_command_says_why_nothing_is_left(docs, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    llm = MockLLMProvider(replies=[{"cases": [case(quote="They take 15 days")]}])
+    monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
+    assert main(["draft", "docs", "--model", "mock"]) == 1
+    shown = capsys.readouterr().out
+    assert "thrown out: How long?" in shown and "stronger model" in shown
+    assert not (tmp_path / "tests.json").exists()
+
+
+def test_review_says_if_a_judge_is_needed(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    cases = [dict(WHY, source="a", approved=True)]
+    (tmp_path / "tests.json").write_text(DraftedCases(cases=cases).model_dump_json())
+    assert main(["review"]) == 0
+    assert (
+        "1 approved. Next: agentcrux check my_agent.py:ask --judge MODEL" in capsys.readouterr().out
+    )

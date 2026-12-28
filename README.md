@@ -96,6 +96,7 @@ Use only the parts you need. Each one works on its own.
 | [**Memory**](python/docs/memory.md) | Facts kept from one chat to the next, found by word or by meaning |
 | [**Your documents**](python/docs/documents.md) | Search PDF, Word, Excel, PowerPoint, web pages, scans and more, and see where each answer came from |
 | [**Evaluation**](python/docs/evaluation.md) | Test how well an agent answers, and compare prompts or models |
+| [**Tests from your documents**](python/docs/tests-from-documents.md) | A model writes test questions with proof from your files, you approve them, and any agent can be tested on them |
 | [**Embeddings**](python/docs/embeddings.md) | Comparing texts by meaning |
 | [**Observability and metrics**](python/docs/telemetry.md) | Logs, timings, tokens and cost, as JSON lines or through OpenTelemetry |
 

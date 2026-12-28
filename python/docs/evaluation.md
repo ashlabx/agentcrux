@@ -28,12 +28,15 @@ FAIL  Can I return a used lamp?
 1 of 2 passed (50%), 2.1 s on average
 ```
 
+If your agent answers from documents, agentcrux can
+[write the questions from them](tests-from-documents.md).
+
 | Check | Passes if the answer |
 | --- | --- |
 | `contains(text)`, `matches(pattern)` | has this text, or fits this regular expression |
 | `contains_number(9125)` | has this number, also when written as 9,125.00 |
 | `used_tool(name)`, `avoided_tool(name)` | came with, or without, a call to this tool |
-| `cost_under(0.05)`, `faster_than(10)` | was cheap or quick enough; cost needs `pricing` |
+| `cost_under(0.05)`, `faster_than(10)` | was cheap or quick enough; for the cost, set `pricing` in the config of the agent's LLM |
 | `judged(rule, by=judge)` | follows the rule, according to a model |
 | your own function | makes it return True; it gets an `Answer` |
 

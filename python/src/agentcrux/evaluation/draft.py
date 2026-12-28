@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from .._search import words
 from ..context.base import split_texts
-from ..errors import AgentCruxError, ConfigError, DocumentError
+from ..errors import AgentCruxError, ConfigError, DocumentError, LLMError, LLMRequestError
 from ..knowledge.readers import read_document
 from ..knowledge.split import split
 from ..knowledge.sqlite_provider import _absolute, _files
@@ -106,7 +106,9 @@ class DraftedCases(BaseModel):
     rejected: dict[str, str] = Field(default_factory=dict)
     """Questions that were thrown out, and why."""
     skipped: dict[str, str] = Field(default_factory=dict)
-    """Documents that couldn't be read, and why."""
+    """Documents that couldn't be read, or that the model failed on, and why."""
+    docs: str = ""
+    """Where the documents are, seen from the folder that this is kept in."""
     cost: float | None = None
 
     def to_cases(self, judge: JudgeProvider | None = None) -> list[Case]:
@@ -133,10 +135,12 @@ def draft_cases(llm: LLMProvider, path: str | Path, *, count: int = 10) -> Draft
     What is left can still be wrong or not worth asking, so read each one and set
     `approved`.
 
-    There are usually three calls for every 6,000 tokens or so that are used, and a few
-    short ones for each question that asks for an explanation. Of a large
-    folder, only as many parts as there are questions are used, spread evenly.
+    There are usually three calls for every 6,000 tokens or so that are used, and a
+    few short ones for each question that asks for an explanation. Of a large folder,
+    only as many parts as there are questions are used, spread evenly.
     """
+    if count < 1:
+        raise ConfigError("count must be at least 1")
     result = DraftedCases()
     judge = LLMJudgeProvider(llm)
     parts = [
@@ -144,47 +148,63 @@ def draft_cases(llm: LLMProvider, path: str | Path, *, count: int = 10) -> Draft
         for source, passages in _passages(path, result.skipped)
         for group in split_texts(passages, _PART_TOKENS)
     ]
+    if not parts:
+        raise DocumentError(f"no document in {path} can be read")
+    failed = None
     for part in _spread(parts, count):
-        room = part.wanted
-        prompt = f"Document: {part.source}\n\n{part.text}"
-        # Twice as many, to choose from.
-        task = f"Write {2 * room} questions."
-        if result.cases:
-            earlier = "\n".join(f"- {case.question}" for case in result.cases)
-            task = f"Earlier questions:\n{earlier}\n\n{task}"
-        reply = llm.complete(
-            f"{prompt}\n\n{task}",
-            system=_DRAFT,
-            output_schema=_Draft,
-        )
-        _add_cost(result, reply.cost)
-        drafted = []
-        for case in reply.output.cases[: 2 * room]:
-            if problem := _problem(case, part.text):
-                result.rejected[case.question] = problem
-            else:
-                drafted.append(case)
-        if not drafted:
-            continue
-        hard, easy = [], []
-        for case, guess in zip(drafted, _ask(llm, _GUESS, drafted, result), strict=True):
-            (easy if _is_right(case, guess, judge, result) else hard).append(case)
-        waiting = [*hard, *easy]
-        while room and waiting:
-            chosen, waiting = waiting[:room], waiting[room:]
-            answers = _ask(llm, _ANSWER, chosen, result, document=prompt)
-            for case, answer in zip(chosen, answers, strict=True):
-                if _is_right(case, answer, judge, result):
-                    fields = case.model_dump()
-                    fields.update(source=part.source, guessable=case in easy)
-                    result.cases.append(DraftedCase(**fields))
-                    room -= 1
-                else:
-                    result.rejected[case.question] = f"asked again, the model said: {answer}"
-        for case in waiting:
-            if case in easy:
-                result.rejected[case.question] = "the model got it right without the document"
+        try:
+            _draft_part(llm, judge, part, result)
+        except LLMError as exc:
+            # What was drafted so far has been paid for, so it isn't lost.
+            if isinstance(exc, LLMRequestError) and not result.cases:
+                raise
+            failed = exc
+            result.skipped[part.source] = f"the model failed: {exc}"
+    if failed and not result.cases:
+        raise failed
     return result
+
+
+def _draft_part(llm: LLMProvider, judge: JudgeProvider, part: _Part, result: DraftedCases) -> None:
+    room = part.wanted
+    prompt = f"Document: {part.source}\n\n{part.text}"
+    task = f"Write {2 * room} questions."  # twice as many, to choose from
+    if result.cases:
+        earlier = "\n".join(f"- {case.question}" for case in result.cases)
+        task = f"Earlier questions:\n{earlier}\n\n{task}"
+    reply = llm.complete(f"{prompt}\n\n{task}", system=_DRAFT, output_schema=_Draft)
+    _add_cost(result, reply.cost)
+    drafted = []
+    for case in reply.output.cases[: 2 * room]:
+        if case.must_have and case.rule:
+            # Small models give both. Facts are checked by code, so they are the better choice.
+            facts = case.model_copy(update={"rule": ""})
+            usable = not _problem(facts, part.text)
+            case = facts if usable else case.model_copy(update={"must_have": []})
+        if problem := _problem(case, part.text):
+            result.rejected[case.question] = problem
+        else:
+            drafted.append(case)
+    if not drafted:
+        return
+    hard, easy = [], []
+    for case, guess in zip(drafted, _ask(llm, _GUESS, drafted, result), strict=True):
+        (easy if _is_right(case, guess, judge, result) else hard).append(case)
+    waiting = [*hard, *easy]
+    while room and waiting:
+        chosen, waiting = waiting[:room], waiting[room:]
+        answers = _ask(llm, _ANSWER, chosen, result, document=prompt)
+        for case, answer in zip(chosen, answers, strict=True):
+            if _is_right(case, answer, judge, result):
+                fields = case.model_dump()
+                fields.update(source=part.source, guessable=case in easy)
+                result.cases.append(DraftedCase(**fields))
+                room -= 1
+            else:
+                result.rejected[case.question] = f"asked again, the model said: {answer}"
+    for case in waiting:
+        if case in easy:
+            result.rejected[case.question] = "the model got it right without the document"
 
 
 def _ask(
@@ -261,7 +281,7 @@ def _passages(path: str | Path, skipped: dict[str, str]) -> Iterable[tuple[str, 
 
 
 def _spread(parts: list[_Part], count: int) -> list[_Part]:
-    """Divide the questions over the parts, longer ones first in line for more."""
+    """Divide the questions over the parts, by their length."""
     if len(parts) > count:
         parts = [parts[index * len(parts) // count] for index in range(count)]
     total = sum(len(part.text) for part in parts)
@@ -277,8 +297,6 @@ def _spread(parts: list[_Part], count: int) -> list[_Part]:
 def _problem(case: _Drafted, text: str) -> str:
     if _plain(case.quote) not in _plain(text):
         return f"its quote isn't in the document: {case.quote}"
-    if case.must_have and case.rule:
-        return "it is both about facts and an explanation"
     if case.rule.strip():
         return ""
     if not case.must_have or not all(_plain(each).strip() for each in case.must_have):
@@ -302,6 +320,7 @@ def _has(text: str) -> Check:
     if number is None:
         return contains(text.strip())
     value = float(number[2].replace(",", ""))
+    value = int(value) if value.is_integer() else value
     if not number[1]:
         return contains_number(value)
     # "Down by 0.6" is as good as "-0.6".

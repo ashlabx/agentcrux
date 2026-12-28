@@ -136,5 +136,6 @@ wrong now and then, so one that fails here may not be your mistake.
 - [See what it does](telemetry.md): each step, how long it took and what it cost
 - [Let it remember facts](memory.md) from one chat to the next
 - [Test more](evaluation.md), and compare models
+- [Have test questions written](tests-from-documents.md) from your own files
 
 The finished files are in [`examples/shop_assistant`](../examples/shop_assistant).

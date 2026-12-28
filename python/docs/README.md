@@ -22,6 +22,7 @@ New here? [Run your first agent](../README.md#start-here), then build an assista
 **Going further**
 
 - [Evaluation](evaluation.md): test how well an agent answers
+- [Tests from your documents](tests-from-documents.md): questions that a model writes and you approve
 - [Teams](teams.md): agents that help each other, also on other computers
 - [Code execution](code-execution.md): let a model run Python in a Docker sandbox
 - [How it is built](design.md): all layers and providers, and your own code before and after each call
