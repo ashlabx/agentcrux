@@ -82,6 +82,23 @@ def test_the_command_says_what_was_not_checked(docs, tmp_path, monkeypatch, caps
     assert "2 of 2 passed" in capsys.readouterr().out
 
 
+def test_questions_that_need_no_document_are_marked(docs):
+    who = case("Who decides?", "Sam", ["Sam"], "Sam decides")
+    llm = MockLLMProvider(
+        replies=[
+            {"cases": [case(), who, WHY]},
+            {"answers": ["14", "Sam", "Sam has to decide"]},
+            {"reason": "It does", "passed": True},
+            {"answers": ["Usually 14 days", "A manager"]},  # leaves out the last one
+        ]
+    )
+    found = draft_cases(llm, docs, count=3)
+    assert [each.guessable for each in found.cases] == [True, False, False]
+    alone = llm.requests[3].messages[0].content
+    assert "1. How long?" in alone
+    assert "refunds.md" not in alone and "They take" not in alone
+
+
 def test_questions_are_spread_over_a_large_folder(docs):
     for number in range(9):
         (docs / f"{number}.txt").write_text("They take 14 days")
@@ -93,10 +110,16 @@ def test_questions_are_spread_over_a_large_folder(docs):
 def test_later_parts_know_the_earlier_questions(docs):
     (docs / "returns.md").write_text("They take 30 days")
     second = case("How long for returns?", must_have=["30"], quote="They take 30 days")
-    replies = [{"cases": [case()]}, {"answers": ["14"]}, {"cases": [second]}, {"answers": ["30"]}]
+    replies = [
+        {"cases": [case()]},
+        {"answers": ["14"]},
+        {"answers": ["No idea"]},
+        {"cases": [second]},
+        {"answers": ["30"]},
+    ]
     llm = MockLLMProvider(replies=replies)
     assert len(draft_cases(llm, docs, count=2).cases) == 2
-    first, _, later, _ = [request.messages[0].content for request in llm.requests]
+    first, _, _, later, *_ = [request.messages[0].content for request in llm.requests]
     assert "Earlier questions" not in first
     assert "Earlier questions:\n- How long?\n" in later
 
@@ -120,10 +143,15 @@ def test_quotes(docs):
 
 def test_the_command(docs, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    replies = [{"cases": [case(), case("When?")]}, {"answers": ["14", "14"]}]
+    replies = [
+        {"cases": [case(), case("When?")]},
+        {"answers": ["14", "14"]},
+        {"answers": ["14", "?"]},
+    ]
     llm = MockLLMProvider(replies=replies)
     monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
     assert main(["draft", "docs", "--model", "mock"]) == 0
+    assert "1 can be answered without the files" in capsys.readouterr().out
     assert main(["draft", "docs", "--model", "mock"]) == 2  # doesn't overwrite
     (tmp_path / "bot.py").write_text("def ask(question): return 'It is \"They take 14 days\"'")
     assert main(["check", "bot.py:ask"]) == 2  # nothing is approved
@@ -131,6 +159,7 @@ def test_the_command(docs, tmp_path, monkeypatch, capsys):
     answers = iter("yn")
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     assert main(["review"]) == 0
+    assert capsys.readouterr().out.count("without the file") == 1
     saved = DraftedCases.model_validate_json((tmp_path / "tests.json").read_text("utf-8"))
     assert [each.question for each in saved.cases] == ["How long?"]
     assert main(["check", "bot.py:ask", "--quotes", "docs"]) == 0

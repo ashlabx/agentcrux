@@ -60,6 +60,8 @@ def _draft(options: argparse.Namespace) -> int:
     for source, why in found.skipped.items():
         print(f"not read: {source}: {why}")
     print(f"{len(found.cases)} questions in {file}, {len(found.rejected)} thrown out")
+    if guessable := sum(case.guessable for case in found.cases):
+        print(f"{guessable} can be answered without the files; the review shows which")
     print("Next: agentcrux review")
     return 0
 
@@ -72,6 +74,8 @@ def _review(options: argparse.Namespace) -> int:
         print(f"\n{number} of {len(left)}: {case.question}")
         print(f"  answer: {case.answer}\n  needs:  {case.rule or ', '.join(case.must_have)}")
         print(f"  proof:  {case.quote!r} ({case.source})")
+        if case.guessable:
+            print("  note:   the model also got this right without the file")
         reply = input("Keep it? [y]es, [n]o, [l]ater, [q]uit: ").strip().lower()[:1]
         if reply == "q":
             break
