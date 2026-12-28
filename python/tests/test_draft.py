@@ -32,14 +32,16 @@ def test_only_proven_questions_are_kept(docs):
         case("Is it 14 days?"),
         case("Nothing?", must_have=[]),
     ]
-    llm = MockLLMProvider(replies=[{"cases": drafted}, {"answers": ["14 days.", "I can't tell"]}])
+    llm = MockLLMProvider(
+        replies=[{"cases": drafted}, {"answers": []}, {"answers": ["14 days.", "I can't tell"]}]
+    )
     found = draft_cases(llm, docs, count=6)
     assert [(each.question, each.source, each.approved) for each in found.cases] == [
         ("How long?", "refunds.md", False)
     ]
     assert list(found.rejected) == [each["question"] for each in [*drafted[2:], drafted[1]]]
-    assert "Write 6 questions" in llm.requests[0].messages[0].content
-    assert "14 days" not in llm.requests[1].messages[0].content.split("1. How long?")[1]
+    assert "Write 12 questions" in llm.requests[0].messages[0].content
+    assert "14 days" not in llm.requests[2].messages[0].content.split("1. How long?")[1]
     assert found.to_cases() == []
 
 
@@ -49,6 +51,7 @@ def test_explanations_are_judged(docs):
     llm = MockLLMProvider(
         replies=[
             {"cases": [WHY, both, other]},
+            {"answers": []},
             {"answers": ["It is up to Sam", "No idea"]},
             {"reason": "It does", "passed": True},
             {"reason": "It doesn't", "passed": False},
@@ -82,19 +85,24 @@ def test_the_command_says_what_was_not_checked(docs, tmp_path, monkeypatch, caps
     assert "2 of 2 passed" in capsys.readouterr().out
 
 
-def test_questions_that_need_no_document_are_marked(docs):
+def test_questions_that_need_no_document_come_last(docs):
     who = case("Who decides?", "Sam", ["Sam"], "Sam decides")
-    llm = MockLLMProvider(
-        replies=[
-            {"cases": [case(), who, WHY]},
-            {"answers": ["14", "Sam", "Sam has to decide"]},
-            {"reason": "It does", "passed": True},
-            {"answers": ["Usually 14 days", "A manager"]},  # leaves out the last one
-        ]
-    )
-    found = draft_cases(llm, docs, count=3)
-    assert [each.guessable for each in found.cases] == [True, False, False]
-    alone = llm.requests[3].messages[0].content
+    again = case("How many days?")
+    replies = [
+        {"cases": [case(), again, who, WHY]},
+        {"answers": ["Usually 14 days", "14", "A manager"]},  # leaves out the last one
+        {"answers": ["Sam", "I can't tell"]},
+        {"reason": "It doesn't", "passed": False},
+        {"answers": ["14"]},
+    ]
+    llm = MockLLMProvider(replies=replies)
+    found = draft_cases(llm, docs, count=2)
+    assert [(each.question, each.guessable) for each in found.cases] == [
+        ("Who decides?", False),
+        ("How long?", True),
+    ]
+    assert list(found.rejected) == ["Why so long?", "How many days?"]
+    alone = llm.requests[1].messages[0].content
     assert "1. How long?" in alone
     assert "refunds.md" not in alone and "They take" not in alone
 
@@ -112,9 +120,10 @@ def test_later_parts_know_the_earlier_questions(docs):
     second = case("How long for returns?", must_have=["30"], quote="They take 30 days")
     replies = [
         {"cases": [case()]},
-        {"answers": ["14"]},
         {"answers": ["No idea"]},
+        {"answers": ["14"]},
         {"cases": [second]},
+        {"answers": ["No idea"]},
         {"answers": ["30"]},
     ]
     llm = MockLLMProvider(replies=replies)
@@ -145,8 +154,8 @@ def test_the_command(docs, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     replies = [
         {"cases": [case(), case("When?")]},
-        {"answers": ["14", "14"]},
         {"answers": ["14", "?"]},
+        {"answers": ["14", "14"]},
     ]
     llm = MockLLMProvider(replies=replies)
     monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
@@ -156,7 +165,7 @@ def test_the_command(docs, tmp_path, monkeypatch, capsys):
     (tmp_path / "bot.py").write_text("def ask(question): return 'It is \"They take 14 days\"'")
     assert main(["check", "bot.py:ask"]) == 2  # nothing is approved
 
-    answers = iter("yn")
+    answers = iter("ny")  # the harder question comes first
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     assert main(["review"]) == 0
     assert capsys.readouterr().out.count("without the file") == 1
