@@ -12,6 +12,8 @@ pip install "agentcrux[openai]"   # Ollama speaks OpenAI's API
 ollama pull qwen3:1.7b
 ```
 
+On a Mac, or if `pip` refuses, [install it with uv](../../README.md#start-here).
+
 Then follow [Build your first assistant](../first-assistant.md). It takes about ten minutes, and the
 finished files are in [`examples/shop_assistant`](../../examples/shop_assistant). To use your own
 files, put them in its `docs` folder.

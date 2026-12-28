@@ -21,10 +21,29 @@ Each page shows a real run, and where it falls short.
 This agent runs entirely on your computer. You need Python 3.11 or later and
 [Ollama](https://ollama.com), but no account or API key.
 
-**1. Install agentcrux, and download a small model** (1.4 GB):
+**1. Install agentcrux:**
 
 ```sh
 pip install "agentcrux[openai]"   # Ollama speaks OpenAI's API
+```
+
+**On a Mac** that often fails, as its Python is too old or doesn't allow it. Use
+[uv](https://docs.astral.sh/uv/getting-started/installation/) instead, which also gets the right Python
+for you:
+
+```sh
+brew install uv
+uv venv --python 3.14
+source .venv/bin/activate   # again in each new terminal
+uv pip install "agentcrux[openai]"
+```
+
+From then on, write `uv pip install` where this guide says `pip install`. uv works on Linux and Windows
+too: install it as its page says, and on Windows the third line is `.venv\Scripts\activate`.
+
+Then download a small model (1.4 GB):
+
+```sh
 ollama pull qwen3:1.7b
 ```
 
@@ -62,6 +81,9 @@ that answers from your own files, in about ten minutes.
 
 | Message | What to do |
 | --- | --- |
+| `externally-managed-environment`, or `command not found: pip` | Install with uv, as in step 1 |
+| `No matching distribution found for agentcrux[openai]` | Your Python is older than 3.11. Install with uv, as in step 1 |
+| `No module named 'agentcrux'` | Run `source .venv/bin/activate` in this terminal |
 | `couldn't connect to http://localhost:11434` | Start the Ollama app, or run `ollama serve` |
 | `model 'qwen3:1.7b' not found` | Run `ollama pull qwen3:1.7b` |
 | `needs the 'openai' extra` | Install it as in step 1, with the part in brackets |

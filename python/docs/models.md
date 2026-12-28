@@ -5,6 +5,8 @@ pip install "agentcrux[anthropic]"   # or openai, gemini, bedrock
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
+On a Mac, or if `pip` refuses, [install it with uv](../README.md#start-here).
+
 ```python
 from pydantic import BaseModel
 
