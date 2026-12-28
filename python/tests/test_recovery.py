@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -97,6 +98,14 @@ def look(looked):
     return look
 
 
+def wait_for_threads(others):
+    """Wait until the tools' threads have ended. One still starting can't be joined."""
+    end = time.monotonic() + 10
+    while any(thread.daemon for thread in set(threading.enumerate()) - others):
+        assert time.monotonic() < end, "a tool is still running"
+        time.sleep(0.001)
+
+
 def interrupt(run, tools, *calls, **options):
     """The messages saved by a program that was killed right after the tools began."""
     saved = Saved(crash_at=3)  # the question, the reply, the start
@@ -170,13 +179,12 @@ def test_a_crash_at_any_save_never_pays_twice(run, pay, paid, look, looked, para
         crash_at += 1
         paid.clear()
         saved = Saved(crash_at)
+        others = set(threading.enumerate())
         try:
             run(script(calls, "Done"), "Go", [look, pay], save=saved, parallel=parallel)
             break
         except Crash:
-            for thread in threading.enumerate():  # a killed program would have none left
-                if thread.daemon:
-                    thread.join(5)
+            wait_for_threads(others)  # a killed program would have none left
         messages = saved.last
         if crash_at == len(reference.messages) + 3:
             raise AssertionError("too many saves")
