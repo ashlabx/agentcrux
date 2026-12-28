@@ -71,10 +71,12 @@ class FunctionTool:
         name: str | None = None,
         description: str | None = None,
         needs_approval: bool = False,
+        repeatable: bool = False,
     ) -> None:
         self.function = function
         self.name = name or getattr(function, "__name__", type(function).__name__)
         self.needs_approval = needs_approval
+        self.repeatable = repeatable
         self.__doc__ = function.__doc__
         if not _NAME.fullmatch(self.name):
             raise ConfigError(
@@ -176,7 +178,11 @@ def tool(function: Callable[..., Any], /) -> FunctionTool: ...
 
 @overload
 def tool(
-    *, name: str | None = None, description: str | None = None, needs_approval: bool = False
+    *,
+    name: str | None = None,
+    description: str | None = None,
+    needs_approval: bool = False,
+    repeatable: bool = False,
 ) -> Callable[[Callable[..., Any]], FunctionTool]: ...
 
 
@@ -194,6 +200,10 @@ def tool(function: Callable[..., Any] | None = None, /, **options: Any) -> Any:
     The type hints become the tool's schema, and the docstring its description.
     Use @tool(needs_approval=True) for anything that deletes, sends, buys or
     otherwise can't be undone.
+
+    Use @tool(repeatable=True) if running it twice does no harm, such as for a
+    search. If the program stops while it runs, a run that is continued then runs it
+    again without asking.
     """
     if function is not None:
         return FunctionTool(function, **options)

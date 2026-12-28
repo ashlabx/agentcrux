@@ -48,6 +48,11 @@ class ToolProvider(ABC):
         knows the tool is safe."""
         return True
 
+    def is_repeatable(self, name: str) -> bool:
+        """Whether a call that was interrupted may simply be made again. No, unless
+        a provider knows that it does no harm."""
+        return False
+
     def has_time_limit(self, name: str) -> bool:
         """Whether run_tools() should give up on the tool after its `timeout`."""
         return True

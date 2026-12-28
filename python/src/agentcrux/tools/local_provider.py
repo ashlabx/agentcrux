@@ -28,6 +28,9 @@ class LocalToolProvider(ToolProvider):
     def needs_approval(self, name: str) -> bool:
         return self._tools[name].needs_approval
 
+    def is_repeatable(self, name: str) -> bool:
+        return self._tools[name].repeatable
+
     def has_time_limit(self, name: str) -> bool:
         return self._tools[name].has_time_limit
 

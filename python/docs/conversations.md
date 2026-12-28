@@ -15,6 +15,8 @@ chats.save(chat, run.messages)
 - **Another file:** `ConversationsLayerConfig(path="~/chats.db")`.
 - **Two programs at once:** if someone else saved the chat after you loaded it, `save()` raises
   `ConversationConflictError` and changes nothing. Load it again and retry.
+- **Going on after a crash:** pass `save=lambda messages: chats.save(chat, messages)` to
+  `run_tools()`. See [Surviving a crash](tools.md#surviving-a-crash).
 - **Waiting for approval:** `chat.pending` lists the tool calls that someone still has to approve.
   See [Approving later](tools.md#approving-later).
 - **Finding and deleting:** `recent()` lists the latest chats, and `delete(id)` removes one.

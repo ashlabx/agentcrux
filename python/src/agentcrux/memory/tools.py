@@ -52,7 +52,7 @@ def memory_tools(
     search_memory.__doc__ = (search_memory.__doc__ or "").replace(
         "{query}", _BY_MEANING if memory.by_meaning else _BY_WORD
     )
-    search = tool(search_memory)
+    search = tool(repeatable=True)(search_memory)
 
     @tool(needs_approval=save == "ask")
     async def save_memory(text: str) -> str:

@@ -71,8 +71,8 @@ class ToolRoundLimitError(AgentCruxError):
 
 
 class ConversationConflictError(AgentCruxError):
-    """A conversation was changed by someone else since it was loaded, or they are
-    already going on with it. Load it again to see how it stands."""
+    """A conversation was changed by someone else since it was loaded. Load it
+    again, and repeat what you were doing."""
 
-    def __init__(self, id: str, problem: str = "has changed since it was loaded") -> None:
-        super().__init__(f"conversation {id!r} {problem}")
+    def __init__(self, id: str) -> None:
+        super().__init__(f"conversation {id!r} has changed since it was loaded")

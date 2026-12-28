@@ -76,27 +76,36 @@ chats = get_conversation_provider()
 # Now: ask, and pause if a tool needs approval
 chat = chats.load("refund-42")
 messages = [*chat.messages, Message.user("Refund order 42")]
-run = run_tools(llm, messages, tools, approve=lambda call: LATER)
-chats.save(chat, run.messages)
+run = run_tools(
+    llm,
+    messages,
+    tools,
+    approve=lambda call: LATER,
+    save=lambda messages: chats.save(chat, messages),
+)
 for call in run.pending:
     print(call.id, call.name, call.arguments)  # show these to someone
 
 # Tomorrow: go on with their answers, by the id of each call
 chat = chats.load("refund-42")
-chats.claim(chat)
-run = run_tools(llm, chat.messages, tools, approve=lambda call: LATER, decisions={"call_1": True})
-chats.save(chat, run.messages)
+run = run_tools(
+    llm,
+    chat.messages,
+    tools,
+    approve=lambda call: LATER,
+    decisions={"call_1": True},
+    save=lambda messages: chats.save(chat, messages),
+)
 ```
 
 - **Check `run.pending`:** if it isn't empty, the run has paused and there is no answer yet.
+  `chat.pending` lists the same calls of a saved chat.
 - **Nothing is half done:** the model can ask for several tools at once. If one has to wait, none
   of them runs until you go on. `before` then sees them all again.
 - **`decisions`** takes the same answers as `approve`. Give them all together: if a call still has
   to wait, the others are asked about again.
-- **`claim()` before you go on,** or a tool could run twice if two people approve it. The second one
-  gets a `ConversationConflictError`.
-- **After a crash** the chat stays claimed, as a tool may have run. Find out if it did, then use
-  `claim(chat, again=True)`. A run can't be continued from halfway through its tools.
+- **Two people at once:** with `save`, only one of them can go on. The other gets a
+  `ConversationConflictError` before any tool runs, or finds that the call has already begun.
 - **Same arguments only:** if your `before` hook now gives a call other arguments than were
   approved, `approve` is asked again.
 - **Who may approve** is up to your app. agentcrux doesn't know who is answering.
@@ -105,6 +114,69 @@ chats.save(chat, run.messages)
 - **Limits and cost** count from zero when you go on.
 
 Example: [`approve_later.py`](../examples/approve_later.py).
+
+## Surviving a crash
+
+With `save`, a run that stopped halfway can go on where it was, whether the program was killed or
+the model failed to answer:
+
+```python
+from agentcrux import Message, get_conversation_provider, run_tools, tool
+
+
+@tool(repeatable=True)  # running it twice does no harm
+def find_order(number: int) -> str:
+    """Look up an order."""
+    ...
+
+
+@tool
+def refund(number: int, amount: float) -> str:
+    """Refund an order."""
+    ...
+
+
+chats = get_conversation_provider()
+chat = chats.load("order-42")
+messages = chat.messages if chat.unfinished else [Message.user("Refund order 42")]
+run = run_tools(
+    llm, messages, [find_order, refund], save=lambda messages: chats.save(chat, messages)
+)
+```
+
+The chat is saved after each reply, before tools start and as each one finishes. On the next run,
+each tool call that the model had asked for is treated like this:
+
+| It had | What happens |
+| --- | --- |
+| Finished | Its result is used |
+| Not started | It runs, after approval if it needs that |
+| Started, and is `repeatable` | It runs again |
+| Started, and isn't `repeatable` | The run pauses, as it may have run already |
+
+In the last case the call is in `run.pending`, with `call.interrupted` set. Find out what happened,
+and go on with one of these in `decisions`:
+
+- `Respond("The refund went through")` if it did.
+- `RUN_AGAIN` if it didn't. `True` isn't enough, as that may be an old approval.
+- `Reject("Leave it")` to do nothing more.
+
+**Good to know**
+
+- **Mark tools that only look something up** as `repeatable`, or you will be asked about those too.
+  The tools for searching your documents and memories already are.
+- **Payments and the like:** `current_call().id`, from `agentcrux`, stays the same when a call is made
+  again. Many services accept such an id and ignore a request they have seen before.
+- **No tool can be sure to run exactly once.** If a program stops right after it did something,
+  only a person or the other service can tell. agentcrux notices that, and asks.
+- **`interrupted` can also mean "still running"** in another program. Make sure that it has stopped.
+- **Your own storage:** `save` can be any function that takes the messages. It should refuse to
+  overwrite newer ones, as `chats.save()` does, or two programs could run the same tool.
+- **An agent used as a tool** counts as one call. Use `agent_tool(..., repeatable=True)` only if none of
+  its tools does harm when run twice.
+- **`after` hooks** run as soon as each tool ends, so not always in the order of the calls.
+
+Example: [`survive_a_crash.py`](../examples/survive_a_crash.py).
 
 ## Showing progress
 

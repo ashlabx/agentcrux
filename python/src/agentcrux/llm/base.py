@@ -30,6 +30,9 @@ class ToolCall(BaseModel):
     agent: str | None = Field(None, exclude=True)
     """Which agent_tool() is making the call, for hooks and `approve`. None for
     the main agent. It isn't saved."""
+    interrupted: bool = Field(False, exclude=True)
+    """Whether the call began before, but its result was never saved. It may have
+    run, or still be running. It isn't saved."""
 
 
 class Image(BaseModel):
@@ -91,13 +94,14 @@ class Cut(BaseModel):
     """What the model is told about the others."""
 
 
-class Pause(BaseModel):
-    """Marks a reply whose tool calls are waiting for a person's approval."""
+class Round(BaseModel):
+    """How far run_tools() has got with the tool calls of a reply. Calls that have
+    a result are in neither list."""
 
-    waiting: list[ToolCall]
-    """The calls to approve, with the arguments they would run with."""
-    claimed: bool = False
-    """Set by ConversationProvider.claim() when someone goes on with it."""
+    waiting: list[ToolCall] = Field(default_factory=list)
+    """Calls that a person still has to approve, with the arguments they would run with."""
+    started: list[ToolCall] = Field(default_factory=list)
+    """Calls that began, with the arguments they were given."""
 
 
 class Message(BaseModel):
@@ -114,8 +118,8 @@ class Message(BaseModel):
     """If set, the vendor it came from is sent this in place of `content`."""
     cut: Cut | None = None
     """Set by the context layer when the conversation got too long."""
-    pause: Pause | None = None
-    """Set by run_tools() when it stopped to wait for approval."""
+    round: Round | None = None
+    """Set by run_tools() on a reply whose tool calls don't all have a result yet."""
 
     @classmethod
     def user(cls, content: str, images: Sequence[Image] = ()) -> "Message":
@@ -125,6 +129,11 @@ class Message(BaseModel):
     def tool(cls, call: ToolCall, result: str, *, is_error: bool = False) -> "Message":
         """The result of running `call`."""
         return cls(role="tool", content=result, tool_call_id=call.id, is_error=is_error)
+
+
+def is_unfinished(messages: Sequence[Message]) -> bool:
+    """Whether the model still has to answer."""
+    return bool(messages) and (messages[-1].role != "assistant" or bool(messages[-1].tool_calls))
 
 
 _LEFT_OUT = "[Earlier messages were left out to save space.]"

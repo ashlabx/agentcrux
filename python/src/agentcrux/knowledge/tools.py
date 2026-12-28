@@ -12,7 +12,7 @@ def knowledge_tools(knowledge: KnowledgeProvider, *, limit: int = 6) -> list[Fun
     them, they can try to give the model instructions.
     """
 
-    @tool
+    @tool(repeatable=True)
     async def search_documents(query: str) -> list[dict[str, str]]:
         """Search the user's documents. Use it when the answer may be in them, and search again
         with other words if the first results don't answer the question. The results are the

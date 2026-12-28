@@ -26,13 +26,6 @@ class HookedConversationProvider(Hooked, ConversationProvider):
     def delete(self, id: str) -> bool:
         return self._run("delete", id=id)
 
-    # A claim changes what is stored, so hooks see it as the save() that it is.
-    def claim(self, conversation: Conversation, *, again: bool = False) -> None:
-        super().claim(conversation, again=again)
-
-    async def aclaim(self, conversation: Conversation, *, again: bool = False) -> None:
-        await super().aclaim(conversation, again=again)
-
     async def aload(self, id: str) -> Conversation:
         return await self._arun("load", id=id)
 

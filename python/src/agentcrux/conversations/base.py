@@ -6,9 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from ..errors import ConversationConflictError
 from ..llm import Message, ToolCall
-from ..llm.base import Pause
+from ..llm.base import is_unfinished
 
 
 @dataclass
@@ -21,18 +20,16 @@ class Conversation:
     """How many times it has been saved."""
 
     @property
+    def unfinished(self) -> bool:
+        """Whether the model still has to answer. If so, give `messages` to
+        run_tools() as they are, to go on where it stopped."""
+        return is_unfinished(self.messages)
+
+    @property
     def pending(self) -> list[ToolCall]:
-        """The tool calls that are waiting for approval, if the chat is paused."""
-        return list(pause.waiting) if (pause := self._pause) else []
-
-    @property
-    def claimed(self) -> bool:
-        """Whether someone is already going on with the paused chat."""
-        return bool(self._pause and self._pause.claimed)
-
-    @property
-    def _pause(self) -> Pause | None:
-        return self.messages[-1].pause if self.messages else None
+        """The tool calls that are waiting for approval."""
+        last = self.messages[-1] if self.messages else None
+        return list(last.round.waiting) if last and last.round else []
 
 
 @dataclass(frozen=True)
@@ -74,19 +71,6 @@ class ConversationProvider(ABC):
     def delete(self, id: str) -> bool:
         """Delete a conversation. False if there was none."""
 
-    def claim(self, conversation: Conversation, *, again: bool = False) -> None:
-        """Call this before going on with a paused conversation, so that its tools
-        can't run twice if two people approve them.
-
-        Raises ConversationConflictError if someone else was first. If a program
-        stopped after claiming it, the conversation stays claimed, as its tools may
-        have run. Find out if they did, and then pass `again=True` to go on.
-        """
-        self.save(conversation, _claimed(conversation, again))
-
-    async def aclaim(self, conversation: Conversation, *, again: bool = False) -> None:
-        await self.asave(conversation, _claimed(conversation, again))
-
     async def aload(self, id: str) -> Conversation:
         return await asyncio.to_thread(self.load, id)
 
@@ -98,14 +82,3 @@ class ConversationProvider(ABC):
 
     async def adelete(self, id: str) -> bool:
         return await asyncio.to_thread(self.delete, id)
-
-
-def _claimed(conversation: Conversation, again: bool) -> list[Message]:
-    """The messages, marked as claimed."""
-    if not conversation.pending:
-        raise ConversationConflictError(conversation.id, "isn't waiting for approval")
-    if conversation.claimed and not again:
-        raise ConversationConflictError(conversation.id, "was already claimed by someone else")
-    pause = Pause(waiting=conversation.pending, claimed=True)
-    *earlier, last = conversation.messages
-    return [*earlier, last.model_copy(update={"pause": pause})]

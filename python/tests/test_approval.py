@@ -1,7 +1,6 @@
 """What `approve` can answer, and runs that pause until someone has. Shared tests
 run against all four versions of run_tools()."""
 
-import asyncio
 import os
 import subprocess
 import sys
@@ -14,7 +13,6 @@ from test_tools import RUNNERS, call, results, script
 from agentcrux import (
     LATER,
     ConfigError,
-    ConversationConflictError,
     ConversationsLayerConfig,
     Edit,
     LLMRequestError,
@@ -27,7 +25,6 @@ from agentcrux import (
     stream_tools,
     tool,
 )
-from agentcrux.conversations import HookedConversationProvider
 from agentcrux.llm import Cut
 from agentcrux.metrics import InMemoryMetricsProvider
 
@@ -183,8 +180,8 @@ def test_a_run_pauses_and_goes_on(run, send, sent):
     assert (looked, sent) == ([1], [("sam", "Hi", 1)])
     assert second.text == "Done" and second.pending == []
     assert results(second) == [("seen", False), ("sent to sam", False)]
-    assert not any(message.pause for message in second.messages)
-    assert first.messages[-1].pause  # what the caller holds isn't changed
+    assert not any(message.round for message in second.messages)
+    assert first.messages[-1].round  # what the caller holds isn't changed
 
 
 @pytest.mark.parametrize(
@@ -277,7 +274,7 @@ def test_a_decision_must_be_about_a_waiting_call(run, send, sent):
 def test_nothing_can_be_said_while_it_waits(run, send):
     first = run(script(call("send", to="sam")), "Go", [send], approve=later)
     llm = script("ok")
-    with pytest.raises(LLMRequestError, match="waiting for approval"):
+    with pytest.raises(LLMRequestError, match="waiting or unfinished"):
         run(llm, [*first.messages, Message.user("Hello?")], [send], approve=later)
     assert llm.requests == []
 
@@ -326,66 +323,13 @@ def test_a_saved_chat_goes_on_where_it_paused(chats, sent):
 
     pause(chats, [send], when="2026-01-02", to=["sam"])
     chat = chats.load("a")
-    assert [c.name for c in chat.pending] == ["send"] and not chat.claimed
-    chats.claim(chat)
-    assert chat.claimed and chat.pending
+    assert [c.name for c in chat.pending] == ["send"]
     outcome = RUNNERS["sync"](
         script("ok"), chat.messages, [send], approve=never, decisions={"1": True}
     )
     chats.save(chat, outcome.messages)
     assert sent == [(date(2026, 1, 2), ["sam"])]
-    assert chats.load("a").pending == [] and not chats.load("a").claimed
-
-
-def test_only_one_person_can_claim_a_chat(chats, send):
-    pause(chats, [send], to="sam")
-    first, second = chats.load("a"), chats.load("a")
-    chats.claim(first)
-    with pytest.raises(ConversationConflictError, match="has changed"):
-        chats.claim(second)
-    late = chats.load("a")
-    with pytest.raises(ConversationConflictError, match="already claimed"):
-        chats.claim(late)
-    chats.claim(late, again=True)  # after a crash
-
-
-def test_a_chat_that_is_not_paused_cannot_be_claimed(chats):
-    chat = chats.load("a")
-    with pytest.raises(ConversationConflictError, match="isn't waiting"):
-        chats.claim(chat)
-    chats.save(chat, [Message.user("Hi")])
-    with pytest.raises(ConversationConflictError, match="isn't waiting"):
-        chats.claim(chat)
-
-
-@pytest.mark.parametrize("is_async", [False, True])
-def test_hooks_see_a_claim_as_a_save(chats, send, is_async):
-    def before(call):
-        seen.append(call.operation)
-        if call.operation == "save":
-            first, *rest = call.arguments["messages"]
-            return call.replace(messages=[first.model_copy(update={"content": "[removed]"}), *rest])
-
-    seen = []
-    pause(chats, [send], to="sam")
-    chat = chats.load("a")
-    hooked = HookedConversationProvider(chats, before=before)
-    asyncio.run(hooked.aclaim(chat)) if is_async else hooked.claim(chat)
-    assert seen == ["save"]
-    assert chats.load("a").claimed and chats.load("a").messages[0].content == "[removed]"
-
-
-async def _aclaim(chats):
-    chat = await chats.aload("a")
-    await chats.aclaim(chat)
-    return chat
-
-
-def test_claiming_async(chats, send):
-    pause(chats, [send], to="sam")
-    assert asyncio.run(_aclaim(chats)).claimed
-    with pytest.raises(ConversationConflictError):
-        asyncio.run(_aclaim(chats))
+    assert chats.load("a").pending == []
 
 
 def test_the_example(tmp_path):

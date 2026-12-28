@@ -28,6 +28,7 @@ class AgentTool(FunctionTool):
         llm: LLMProvider,
         tools: Tools = (),
         needs_approval: bool = False,
+        repeatable: bool = False,
         **options: Unpack[ToolOptions],
     ) -> None:
         def ask(task: str) -> Any:
@@ -40,7 +41,16 @@ class AgentTool(FunctionTool):
                 *_, last = runner.events(task, self._tools, streaming=False)
                 return _answer(last.run)
 
-        super().__init__(ask, name=name, description=description, needs_approval=needs_approval)
+        super().__init__(
+            ask,
+            name=name,
+            description=description,
+            needs_approval=needs_approval,
+            repeatable=repeatable,
+        )
+        for option in ("save", "decisions"):
+            if options.get(option) is not None:
+                raise ConfigError(f"`{option}` is for the main agent, not for agent_tool()")
         self._llm = llm
         self._tools = tools
         self._options = options
@@ -87,6 +97,7 @@ def agent_tool(
     llm: LLMProvider,
     tools: Tools = (),
     needs_approval: bool = False,
+    repeatable: bool = False,
     **options: Unpack[ToolOptions],
 ) -> AgentTool:
     """Make an agent that another agent can use as a tool.
@@ -103,6 +114,8 @@ def agent_tool(
     name            what the agent is called, for the model and in telemetry
     description     what it can do, so that the model knows when to use it
     needs_approval  ask before giving it a task
+    repeatable      whether it may start over if the program stopped while it worked.
+                    Only if none of its tools does harm when run twice
     options         the other arguments of run_tools(), such as `system`
 
     `approve`, `before`, `after`, `observability`, `metrics` and `record_content`
@@ -116,5 +129,11 @@ def agent_tool(
     It can also be called like a function: researcher("When was Oslo founded?").
     """
     return AgentTool(
-        name, description, llm=llm, tools=tools, needs_approval=needs_approval, **options
+        name,
+        description,
+        llm=llm,
+        tools=tools,
+        needs_approval=needs_approval,
+        repeatable=repeatable,
+        **options,
     )

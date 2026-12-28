@@ -17,6 +17,9 @@ run at the same time, unless `parallel=False`.
 If `approve` returns LATER, the run ends after step 4 with nothing of that round
 run. Given the same messages again, it goes on from step 1 of that round.
 
+With `save`, the conversation is saved after each reply, before tools start and as
+each one finishes. So what was saved says which calls ran, and which may have.
+
 Streaming adds events along the way but follows the same steps.
 
 An exception from a hook other than ToolBlocked ends the run, so a broken safety
@@ -35,7 +38,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
-from concurrent.futures import wait
+from concurrent.futures import as_completed
 from contextlib import suppress
 from contextvars import Context, ContextVar, copy_context
 from dataclasses import dataclass, field
@@ -56,17 +59,18 @@ from ..errors import (
     ToolRoundLimitError,
 )
 from ..llm import LLMProvider, LLMResponse, Message, Tool, ToolCall, Usage
-from ..llm.base import Pause
+from ..llm.base import Round, is_unfinished
 from ..metrics import MetricsProvider, NoopMetricsProvider
 from ..observability import NoopObservabilityProvider, ObservabilityProvider, Span
 from ._threads import in_thread
-from .approval import LATER, Approve, Decision, Edit, Reject, Respond
+from .approval import LATER, RUN_AGAIN, Approve, Decision, Edit, Reject, Respond
 from .base import InvalidArguments, ToolProvider, ToolResult
 from .function_tool import FunctionTool
 from .local_provider import LocalToolProvider
 
 Tools = ToolProvider | Sequence[ToolProvider | FunctionTool | Callable[..., Any]]
 BeforeTool = Callable[[ToolCall], dict[str, Any] | None | Awaitable[dict[str, Any] | None]]
+Save = Callable[[list[Message]], Any]
 AfterTool = Callable[[ToolCall, ToolResult], ToolResult | None | Awaitable[ToolResult | None]]
 
 
@@ -85,9 +89,9 @@ class ToolRun:
     cost: float | None
     """Cost of the same calls, when the LLM config has `pricing`."""
     pending: list[ToolCall] = field(default_factory=list)
-    """Calls that wait for approval, because `approve` returned LATER. If there
-    are any, the model hasn't answered yet. Call run_tools() with `messages` and
-    `decisions` to go on."""
+    """Calls that wait for a person, because `approve` returned LATER or because
+    they were `interrupted`. If there are any, the model hasn't answered yet. Call
+    run_tools() with `messages` and `decisions` to go on."""
 
     @property
     def text(self) -> str:
@@ -127,6 +131,7 @@ class ToolOptions(TypedDict, total=False):
     output_schema: dict[str, Any] | type[BaseModel] | None
     approve: Approve | None
     decisions: Mapping[str, Decision] | None
+    save: Save | None
     before: BeforeTool | None
     after: AfterTool | None
     max_rounds: int
@@ -155,6 +160,8 @@ class _Stopped(Exception):
 class _Step:
     """One tool call on its way through a round."""
 
+    index: int
+    """Its place among the calls of the reply."""
     call: ToolCall
     provider: ToolProvider | None = None
     result: ToolResult | None = None
@@ -162,6 +169,12 @@ class _Step:
     passed_before: bool = False
     fatal: Exception | None = None
     """An error that ends the run."""
+    interrupted: bool = False
+    """Whether it began in an earlier run, which didn't save a result."""
+    began: bool = False
+    """Whether it began in this run."""
+    event: ToolEvent | None = None
+    """Set once its result is in the conversation."""
     waiting: bool = False
     """Whether nobody has approved or rejected it yet."""
     decided: bool = False
@@ -216,6 +229,18 @@ calling_run: ContextVar["Runner | None"] = ContextVar("calling_run", default=Non
 """The run whose tool is being run. Not set while hooks run."""
 
 
+_current_call: ContextVar[ToolCall | None] = ContextVar("current_call", default=None)
+
+
+def current_call() -> ToolCall | None:
+    """The tool call that is being run. None outside a tool.
+
+    Its `id` stays the same if the call is made again after a crash. Give it to a
+    service that ignores a request it has seen before, such as one for payments.
+    """
+    return _current_call.get()
+
+
 class Runner:
     def __init__(
         self,
@@ -227,6 +252,7 @@ class Runner:
         output_schema: dict[str, Any] | type[BaseModel] | None = None,
         approve: Approve | None = None,
         decisions: Mapping[str, Decision] | None = None,
+        save: Save | None = None,
         before: BeforeTool | None = None,
         after: AfterTool | None = None,
         max_rounds: int = 10,
@@ -252,9 +278,14 @@ class Runner:
         self.approve = approve
         self.decisions = dict(decisions or {})
         self.can_pause = can_pause
-        self.asked: dict[str, ToolCall] = {}
-        """The calls this conversation was paused for."""
+        self.save = save
         self.pending: list[ToolCall] = []
+        # The current round. Its calls are known by their place in the reply.
+        self.before_round: list[Message] = []
+        """The conversation up to and including the reply."""
+        self.waiting: dict[int, ToolCall] = {}
+        self.started: dict[int, ToolCall] = {}
+        self.results: dict[int, Message] = {}
         self.before = before
         self.after = after
         self.max_rounds = max_rounds
@@ -286,8 +317,8 @@ class Runner:
         self,
         messages: str | Sequence[Message],
         offers: list[tuple[ToolProvider, list[Tool]]],
-    ) -> list[ToolCall]:
-        """Returns the calls to go on with, if the conversation was paused."""
+    ) -> dict[int, ToolCall]:
+        """Returns the calls to go on with, if the conversation stopped halfway."""
         self.messages = [Message.user(messages)] if isinstance(messages, str) else list(messages)
         if not self.messages:
             raise LLMRequestError("messages is empty")
@@ -305,30 +336,90 @@ class Runner:
                 )
         return self.resume()
 
-    def resume(self) -> list[ToolCall]:
-        *earlier, last = self.messages
-        if any(message.pause for message in earlier):
-            raise LLMRequestError(
-                "the conversation is waiting for approval of a tool call, so nothing can be "
-                "added to it yet"
-            )
-        if last.pause:
-            self.asked = {call.id: call for call in last.pause.waiting}
-            self.messages = [*earlier, last.model_copy(update={"pause": None})]
-        if unknown := self.decisions.keys() - self.asked.keys():
+    def resume(self) -> dict[int, ToolCall]:
+        messages = self.messages
+        known = {call.id for message in messages for call in message.tool_calls}
+        # An answer to a call that has a result by now is ignored, as it may be delivered twice.
+        if unknown := self.decisions.keys() - (known if is_unfinished(messages) else set()):
             raise ConfigError(f"no call is waiting for these decisions: {', '.join(unknown)}")
-        return last.tool_calls if last.pause else []
+        found = [index for index, message in enumerate(messages) if message.round]
+        if not found:
+            return {}
+        end = found[-1] + 1
+        if any(message.role != "tool" for message in messages[end:]):
+            raise LLMRequestError(
+                "the conversation has a tool call that is waiting or unfinished, so nothing can "
+                "be added to it yet"
+            )
+        self.before_round = messages[:end]
+        reply = messages[end - 1]
+        results = {message.tool_call_id: message for message in messages[end:]}
+        for index, call in enumerate(reply.tool_calls):
+            if call.id in results:
+                self.results[index] = results[call.id]
+        for place, calls in (
+            (self.waiting, reply.round.waiting),
+            (self.started, reply.round.started),
+        ):
+            by_id = {call.id: call for call in calls}
+            place.update((i, by_id[c.id]) for i, c in enumerate(reply.tool_calls) if c.id in by_id)
+        self.update()
+        return {i: call for i, call in enumerate(reply.tool_calls) if i not in self.results}
+
+    def open_round(self) -> dict[int, ToolCall]:
+        """Start on the calls of the last reply."""
+        self.before_round = self.messages
+        self.waiting, self.started, self.results = {}, {}, {}
+        self.update()
+        return dict(enumerate(self.before_round[-1].tool_calls))
+
+    def update(self) -> None:
+        """Put the state of the round in the conversation."""
+        *earlier, reply = self.before_round
+        done = [self.results[index] for index in sorted(self.results)]
+        state = None
+        if len(done) < len(reply.tool_calls):
+            state = Round(
+                waiting=[self.waiting[i] for i in sorted(self.waiting)],
+                started=[self.started[i] for i in sorted(self.started) if i not in self.results],
+            )
+        self.messages = [*earlier, reply.model_copy(update={"round": state}), *done]
+
+    def store(self) -> Generator[Any, Any, None]:
+        if self.save:
+            yield self.save(list(self.messages))
+
+    def begin(self, steps: list[_Step]) -> Generator[Any, Any, None]:
+        """Save that these calls are about to run. If someone else has gone on with the
+        same conversation, this fails before anything runs."""
+        for step in steps:
+            step.began = True
+            self.started[step.index] = step.call
+        self.waiting = {}
+        self.update()
+        yield from self.store()
 
     def paused(self, steps: list[_Step]) -> bool:
-        """Stop here if someone still has to approve a call."""
+        """Stop here if a person still has to decide about a call."""
         if not any(step.waiting for step in steps):
             return False
         # Decisions that were passed in aren't kept, so those calls are asked about again.
-        self.pending = [step.call for step in steps if step.waiting or step.decided]
-        pause = Pause(waiting=self.pending)
-        self.messages[-1] = self.messages[-1].model_copy(update={"pause": pause})
-        self.observability.log_event("agent.paused", waiting=len(self.pending), **agent_tag())
+        self.waiting = {s.index: s.call for s in steps if s.waiting or s.decided}
+        self.pending = list(self.waiting.values())
+        self.update()
+        self.observability.log_event(
+            "agent.paused",
+            waiting=len(self.pending),
+            interrupted=sum(call.interrupted for call in self.pending),
+            **agent_tag(),
+        )
         return True
+
+    def store_pause(self) -> Generator[Any, Any, None]:
+        # If a call was interrupted, the program that began it may still be at work.
+        # Saving now would keep it from saving the result.
+        if not self.started:
+            yield from self.store()
 
     def trimmed(self, trimmed: Trimmed) -> None:
         self.messages = trimmed.messages
@@ -361,7 +452,7 @@ class Runner:
         if self.responses:
             response = self.responses[-1]
         else:  # it was paused again before the model was called
-            last = self.messages[-1]
+            last = self.before_round[-1]
             response = LLMResponse(
                 text=last.content, stop_reason="tool_use", tool_calls=last.tool_calls
             )
@@ -376,7 +467,7 @@ class Runner:
         )
 
     def run_hooks(self, context: Context, steps: Generator[Any, Any, Any]) -> Any:
-        """Run prepare() or finish()."""
+        """Run prepare(), finish() or something else that yields what hooks return."""
         with self.lock:
             try:
                 return context.run(_drive, steps)
@@ -392,16 +483,41 @@ class Runner:
                 self.fatal = True
                 raise
 
-    def prepare(self, call: ToolCall) -> Generator[Any, Any, _Step]:
+    def prepare(self, index: int, call: ToolCall) -> Generator[Any, Any, _Step]:
         """Steps 1-4. Yields what hooks return, to be awaited if need be."""
+        if index not in self.started:
+            return (yield from self.check(index, call))
+        started = self.started[index].model_copy(update={"interrupted": True})
+        provider = self.providers.get(call.name)
+        step = _Step(index, started, provider, interrupted=True)
+        decision = self.decisions.get(call.id)
+        if decision is False or isinstance(decision, (Reject, Respond)):
+            step.decided = step.passed_before = True
+            yield from self.follow(step, decision)
+            return step
+        if decision is not RUN_AGAIN and not (provider and provider.is_repeatable(call.name)):
+            step.waiting = True
+            return step
+        step = yield from self.check(index, call, started)
+        step.interrupted = True
+        step.decided = decision is RUN_AGAIN
+        return step
+
+    def check(
+        self, index: int, call: ToolCall, started: ToolCall | None = None
+    ) -> Generator[Any, Any, _Step]:
+        """`started` is the call as it was approved in an earlier run."""
+
+        def error(kind: str, message: str) -> _Step:
+            return _Step(index, call, result=ToolResult(output=message, error=kind))
+
         provider = self.providers.get(call.name)
         if provider is None:
-            message = f"There is no tool named {call.name!r}."
-            return _Step(call, result=ToolResult(output=message, error="unknown_tool"))
+            return error("unknown_tool", f"There is no tool named {call.name!r}.")
         try:
             arguments = provider.check_arguments(call.name, call.arguments)
         except InvalidArguments as exc:
-            return _Step(call, result=ToolResult(output=str(exc), error="invalid_arguments"))
+            return error("invalid_arguments", str(exc))
         call = call.model_copy(update={"arguments": arguments, "agent": agent_name.get()})
 
         if self.before:
@@ -409,8 +525,7 @@ class Runner:
             try:
                 returned = yield self.before(seen)
             except ToolBlocked as exc:
-                message = f"This call was blocked: {exc}"
-                return _Step(call, result=ToolResult(output=message, error="blocked"))
+                return error("blocked", f"This call was blocked: {exc}")
             changed = seen.arguments if returned is None else returned
             if changed != arguments:
                 try:
@@ -421,9 +536,18 @@ class Runner:
                     ) from exc
                 call = call.model_copy(update={"arguments": arguments})
 
-        step = _Step(call, provider, passed_before=True)
-        if provider.needs_approval(call.name) or call.id in self.asked:
-            decision = self.decided(call)
+        step = _Step(index, call, provider, passed_before=True)
+        if started:  # so it was approved, if it had to be
+            if started.arguments != arguments:  # a person had changed it
+                step.call = call.model_copy(update={"arguments": started.arguments})
+                step.edited = {
+                    name: value
+                    for name, value in started.arguments.items()
+                    if name not in arguments or arguments[name] != value
+                }
+                yield from self.recheck(step)
+        elif provider.needs_approval(call.name) or index in self.waiting:
+            decision = self.decided(step)
             step.decided = decision is not None
             if decision is None:
                 if self.approve is None:
@@ -432,11 +556,13 @@ class Runner:
             yield from self.follow(step, decision)
         return step
 
-    def decided(self, call: ToolCall) -> Decision | None:
+    def decided(self, step: _Step) -> Decision | None:
         """The answer in `decisions`, if it is about this very call."""
-        decision = self.decisions.get(call.id)
-        runs = decision is True or isinstance(decision, Edit)
-        if runs and call.arguments != self.asked[call.id].arguments:
+        decision = self.decisions.get(step.call.id)
+        if decision is None or step.index not in self.waiting:
+            return None
+        runs = decision in (True, RUN_AGAIN) or isinstance(decision, Edit)
+        if runs and step.call.arguments != self.waiting[step.index].arguments:
             return None  # `before` now gives other arguments than were approved
         return decision
 
@@ -453,7 +579,7 @@ class Runner:
             yield from self.edit(step, decision.arguments)
         elif isinstance(decision, Respond):
             step.result = ToolResult(output=decision.text)
-        elif decision is not True:
+        elif decision is not True and decision is not RUN_AGAIN:
             message = "The user declined this call."
             if isinstance(decision, Reject):
                 message = f"The user declined this call: {decision.reason}"
@@ -467,6 +593,10 @@ class Runner:
             raise ConfigError(f"Edit gave tool {name!r} invalid arguments: {exc}") from exc
         step.edited = changes
         step.call = step.call.model_copy(update={"arguments": arguments})
+        yield from self.recheck(step)
+
+    def recheck(self, step: _Step) -> Generator[Any, Any, None]:
+        """Let `before` check arguments that a person changed."""
         if self.before:
             seen = step.call.model_copy(deep=True)
             try:
@@ -476,12 +606,12 @@ class Runner:
                 step.result = ToolResult(output=message, error="blocked")
                 step.passed_before = False
                 return
-            if (seen.arguments if returned is None else returned) != arguments:
+            if (seen.arguments if returned is None else returned) != step.call.arguments:
                 # Nobody has approved what it would run with now.
                 message = "This call was blocked: a check didn't accept the user's changes."
                 step.result = ToolResult(output=message, error="blocked")
 
-    def finish(self, step: _Step) -> Generator[Any, Any, ToolEvent]:
+    def finish(self, step: _Step) -> Generator[Any, Any, None]:
         """Steps 6 and 7."""
         result = step.result
         if self.after and step.passed_before:
@@ -495,8 +625,12 @@ class Runner:
         if step.edited:
             changes = _to_text(step.edited)
             text = f"[The user changed these arguments of the call: {changes}]\n{text}"
-        self.messages.append(Message.tool(step.call, text, is_error=result.error is not None))
-        return ToolEvent("tool_end", call=step.call, result=result)
+        if step.interrupted and not step.began and result.error:
+            text += "\nIt was interrupted earlier, and may have run then."
+        self.results[step.index] = Message.tool(step.call, text, is_error=result.error is not None)
+        self.update()
+        step.event = ToolEvent("tool_end", call=step.call, result=result)
+        yield from self.store()
 
     def count(self, step: _Step, status: str = "ok") -> None:
         # A made-up name mustn't create a new metric series.
@@ -560,6 +694,7 @@ class Runner:
         start = time.perf_counter()
         with self.span(step) as (context, span):
             context.run(calling_run.set, self)
+            context.run(_current_call.set, step.call)
             running = context.run(in_thread, work)
             try:
                 result = running.result(self.limit(step))
@@ -579,6 +714,7 @@ class Runner:
         start = time.perf_counter()
         with self.span(step) as (context, span):
             context.run(calling_run.set, self)
+            context.run(_current_call.set, step.call)
             running = asyncio.create_task(work(), context=context.run(copy_context))
             try:
                 # Unlike wait_for(), this doesn't wait for a tool that ignores being cancelled.
@@ -598,26 +734,50 @@ class Runner:
                 self.reject(step)
         return [step for step in steps if step.result is None]
 
-    def execute_all(self, steps: list[_Step]) -> None:
-        if self.parallel and len(steps) > 1:
-            running = [in_thread(self.execute, step) for step in steps]
-            wait(running)
-            for future in running:
-                future.result()
-        else:
+    def execute_all(self, context: Context, steps: list[_Step]) -> None:
+        if not steps:
+            return
+        if not self.parallel:
             for step in steps:
-                self.execute(step)
+                self.run_hooks(context, self.begin([step]))
+                context.run(self.execute, step)
                 self.raise_fatal([step])
+                self.run_hooks(context, self.finish(step))
+            return
+        self.run_hooks(context, self.begin(steps))
+        running = {context.run(in_thread, self.execute, step): step for step in steps}
+        error = None
+        for future in as_completed(running):
+            step = running[future]
+            try:
+                future.result()
+                if not step.fatal:
+                    self.run_hooks(context, self.finish(step))
+            except Exception as exc:  # the other tools are still running
+                error = error or exc
         self.raise_fatal(steps)
+        if error:
+            raise error
 
     async def aexecute_all(self, steps: list[_Step]) -> None:
-        if self.parallel:
-            await asyncio.gather(*(self.aexecute(step) for step in steps))
-        else:
+        async def run(step: _Step) -> None:
+            await self.aexecute(step)
+            if not step.fatal:
+                await self.arun_hooks(self.finish(step))
+
+        if not steps:
+            return
+        if not self.parallel:
             for step in steps:
-                await self.aexecute(step)
+                await self.arun_hooks(self.begin([step]))
+                await run(step)
                 self.raise_fatal([step])
+            return
+        await self.arun_hooks(self.begin(steps))
+        outcomes = await asyncio.gather(*map(run, steps), return_exceptions=True)
         self.raise_fatal(steps)
+        for error in filter(None, outcomes):
+            raise error
 
     def agent_span(self) -> Any:
         return self.observability.start_span("agent.run", tool_count=len(self.tools), **agent_tag())
@@ -627,6 +787,8 @@ class Runner:
     ) -> Iterator[ToolEvent]:
         calls = self.start(messages, [(p, p.list_tools()) for p in _split(tools)])
         with in_own_context(self.agent_span()) as (context, span):
+            if self.messages[-1].role == "user":
+                self.run_hooks(context, self.store())
             while True:
                 if not calls:
                     request = {"tools": self.tools, **self.request}
@@ -638,20 +800,26 @@ class Runner:
                     else:
                         response = context.run(self.llm.complete, self.messages, **request)
                     if not self.take(response):
+                        self.run_hooks(context, self.store())
                         yield ToolEvent("done", run=self.outcome(span))
                         return
-                    calls = response.tool_calls
-                steps = [self.run_hooks(context, self.prepare(call)) for call in calls]
-                calls = []
+                    calls = self.open_round()
+                    self.run_hooks(context, self.store())
+                steps = [self.run_hooks(context, self.prepare(*item)) for item in calls.items()]
+                calls = {}
                 if self.paused(steps):
+                    self.run_hooks(context, self.store_pause())
                     yield ToolEvent("done", run=self.outcome(span))
                     return
                 ready = self.ready(steps)
                 for step in ready:
                     yield ToolEvent("tool_start", call=step.call)
-                context.run(self.execute_all, ready)
                 for step in steps:
-                    yield self.run_hooks(context, self.finish(step))
+                    if step.result is not None:
+                        self.run_hooks(context, self.finish(step))
+                self.execute_all(context, ready)
+                for step in steps:
+                    yield step.event
 
     def stream_reply(
         self, context: Context, request: dict[str, Any]
@@ -681,6 +849,8 @@ class Runner:
         """The async loop. Streams if given `emit`, which may raise _Stopped."""
         calls = self.start(messages, [(p, await p.alist_tools()) for p in _split(tools)])
         with self.agent_span() as span, suppress(_Stopped):
+            if self.messages[-1].role == "user":
+                await self.arun_hooks(self.store())
             while True:
                 if not calls:
                     request = {"tools": self.tools, **self.request}
@@ -692,20 +862,24 @@ class Runner:
                     else:
                         response = await self.llm.acomplete(self.messages, **request)
                     if not self.take(response):
+                        await self.arun_hooks(self.store())
                         return await self.done(span, emit)
-                    calls = response.tool_calls
-                steps = [await self.arun_hooks(self.prepare(call)) for call in calls]
-                calls = []
+                    calls = self.open_round()
+                    await self.arun_hooks(self.store())
+                steps = [await self.arun_hooks(self.prepare(*item)) for item in calls.items()]
+                calls = {}
                 if self.paused(steps):
+                    await self.arun_hooks(self.store_pause())
                     return await self.done(span, emit)
                 ready = self.ready(steps)
                 for step in ready if emit else ():
                     await emit(ToolEvent("tool_start", call=step.call))
-                await self.aexecute_all(ready)
                 for step in steps:
-                    event = await self.arun_hooks(self.finish(step))
-                    if emit:
-                        await emit(event)
+                    if step.result is not None:
+                        await self.arun_hooks(self.finish(step))
+                await self.aexecute_all(ready)
+                for step in steps if emit else ():
+                    await emit(step.event)
         return None
 
     async def done(
@@ -742,6 +916,7 @@ def run_tools(
     output_schema: dict[str, Any] | type[BaseModel] | None = None,
     approve: Approve | None = None,
     decisions: Mapping[str, Decision] | None = None,
+    save: Save | None = None,
     before: BeforeTool | None = None,
     after: AfterTool | None = None,
     max_rounds: int = 10,
@@ -762,10 +937,14 @@ def run_tools(
                       Anything else declines it
     decisions         the same answers for a run that was paused, by the id of each
                       call in `pending`. `approve` is asked about the others
+    save              save(messages) is called after every step, so that the run can go
+                      on after a crash. Call run_tools() with the messages it saved
+                      last. Tools that may have run already are then `pending`, unless
+                      they are repeatable
     before            before(call) may return new arguments, or raise ToolBlocked
     after             after(call, result) may return a new result. It runs for
                       every call that `before` let through, even if it was
-                      declined, failed or timed out
+                      declined, failed or timed out, as soon as each has ended
     max_rounds        how often the model may be called; ToolRoundLimitError after that
     timeout           seconds each tool may take. A function that overruns is
                       abandoned, but Python can't stop it, so it may still finish.
@@ -785,6 +964,7 @@ def run_tools(
         output_schema=output_schema,
         approve=approve,
         decisions=decisions,
+        save=save,
         before=before,
         after=after,
         max_rounds=max_rounds,

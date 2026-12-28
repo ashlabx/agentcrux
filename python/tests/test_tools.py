@@ -421,7 +421,7 @@ def test_after_sees_every_call_that_before_let_through(run, delete):
         after=lambda call, result: seen.append(result.error),
         timeout=0.1,
     )
-    assert seen == ["declined", "timeout", "failed"]
+    assert seen == ["declined", "failed", "timeout"]  # each as soon as it has ended
 
 
 def test_after_sees_the_whole_result(run):
