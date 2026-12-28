@@ -67,7 +67,11 @@ class ToolRoundLimitError(AgentCruxError):
 
     def __init__(self, max_rounds: int, messages: list) -> None:
         super().__init__(f"the model was still asking for tools after {max_rounds} rounds")
+        self.max_rounds = max_rounds
         self.messages = messages
+
+    def __reduce__(self) -> tuple:  # so that it can be pickled
+        return type(self), (self.max_rounds, self.messages)
 
 
 class ConversationConflictError(AgentCruxError):
@@ -76,3 +80,7 @@ class ConversationConflictError(AgentCruxError):
 
     def __init__(self, id: str) -> None:
         super().__init__(f"conversation {id!r} has changed since it was loaded")
+        self.id = id
+
+    def __reduce__(self) -> tuple:  # so that it can be pickled
+        return type(self), (self.id,)

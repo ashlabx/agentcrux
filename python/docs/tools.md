@@ -176,6 +176,8 @@ and go on with one of these in `decisions`:
   its tools does harm when run twice.
 - **`after` hooks** run as soon as each tool ends, so not always in the order of the calls.
 
+If the agent is one step among others, see [workflows](workflows.md).
+
 Example: [`survive_a_crash.py`](../examples/survive_a_crash.py).
 
 ## Showing progress

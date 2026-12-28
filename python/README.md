@@ -132,6 +132,7 @@ For OpenAI, set `OPENAI_API_KEY`. The [models page](https://github.com/ashlabx/a
 - [Evaluation](https://github.com/ashlabx/agentcrux/blob/main/python/docs/evaluation.md): test how well an agent answers
 - [Tests from your documents](https://github.com/ashlabx/agentcrux/blob/main/python/docs/tests-from-documents.md): questions that a model writes and you approve
 - [Teams](https://github.com/ashlabx/agentcrux/blob/main/python/docs/teams.md): agents that help each other, also on other computers
+- [Workflows](https://github.com/ashlabx/agentcrux/blob/main/python/docs/workflows.md): several steps that survive a crash, with agents among them (experimental)
 - [Code execution](https://github.com/ashlabx/agentcrux/blob/main/python/docs/code-execution.md): let a model run Python in a Docker sandbox
 - [How it is built](https://github.com/ashlabx/agentcrux/blob/main/python/docs/design.md): all layers and providers, and your own code before and after each call
 

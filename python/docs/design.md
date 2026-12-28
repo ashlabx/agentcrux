@@ -24,6 +24,8 @@ Every layer has the same shape:
 | `<name>_provider.py` | One implementation of that class |
 | `factory.py` | `get_<layer>_provider(config)`, which picks a provider by name |
 
+`agentcrux.dbos` isn't a layer. It connects agents to a [workflow](workflows.md) library.
+
 ## Hooks
 
 You can run your own code before and after each call, to log it, change it or stop it:

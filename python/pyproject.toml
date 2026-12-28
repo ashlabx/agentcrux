@@ -37,6 +37,7 @@ Issues = "https://github.com/ashlabx/agentcrux/issues"
 a2a = ["a2a-sdk>=1.4", "httpx>=0.28"]
 anthropic = ["anthropic>=2.22"]
 bedrock = ["boto3>=1.45"]
+dbos = ["dbos>=3.9"]
 documents = ["openpyxl>=3.1", "pypdfium2>=5", "striprtf>=0.0.29"]
 gemini = ["google-genai>=3.11", "httpx>=0.28"]
 mcp = ["mcp>=2.4"]
@@ -46,7 +47,7 @@ otel = [
     "opentelemetry-exporter-otlp-proto-http>=1.46",
 ]
 dev = [
-    "agentcrux[a2a,anthropic,bedrock,documents,gemini,mcp,openai,otel]",
+    "agentcrux[a2a,anthropic,bedrock,dbos,documents,gemini,mcp,openai,otel]",
     "a2a-sdk[http-server]",
     "coverage>=7.10",
     "pytest>=8",

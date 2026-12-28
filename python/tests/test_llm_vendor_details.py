@@ -137,7 +137,7 @@ def test_vendor_sdks_are_optional(provider, module):
 
 
 def test_importing_agentcrux_loads_no_vendor_sdk():
-    vendors = "{'a2a', 'anthropic', 'openai', 'boto3', 'google.genai', 'mcp'}"
+    vendors = "{'a2a', 'anthropic', 'openai', 'boto3', 'google.genai', 'mcp', 'dbos'}"
     code = f"import sys, agentcrux; print({vendors} & set(sys.modules))"
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
