@@ -45,6 +45,17 @@ def test_questions_are_spread_over_a_large_folder(docs):
     assert len(llm.requests) == 3
 
 
+def test_later_parts_know_the_earlier_questions(docs):
+    (docs / "returns.md").write_text("They take 30 days")
+    second = case("How long for returns?", must_have=["30"], quote="They take 30 days")
+    replies = [{"cases": [case()]}, {"answers": ["14"]}, {"cases": [second]}, {"answers": ["30"]}]
+    llm = MockLLMProvider(replies=replies)
+    assert len(draft_cases(llm, docs, count=2).cases) == 2
+    first, _, later, _ = [request.messages[0].content for request in llm.requests]
+    assert "Earlier questions" not in first
+    assert "Earlier questions:\n- How long?\n" in later
+
+
 def test_quotes(docs):
     check = quotes_from(docs)
 
@@ -58,6 +69,8 @@ def test_quotes(docs):
     assert not passed('"They take 14 days" and "Sam never decides anything"')
     assert not passed("14 days")
     assert not passed('It is a "refund"')
+    assert passed('"14 days"')
+    assert not passed('"15 days"')
 
 
 def test_the_command(docs, tmp_path, monkeypatch, capsys):
