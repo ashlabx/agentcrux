@@ -10,8 +10,15 @@ from typing import Any
 
 from .config import LLMLayerConfig
 from .errors import AgentCruxError, ConfigError
-from .evaluation import Case, DraftedCases, draft_cases, evaluate, quotes_from
-from .llm import get_llm_provider
+from .evaluation import (
+    Case,
+    DraftedCases,
+    LLMJudgeProvider,
+    draft_cases,
+    evaluate,
+    quotes_from,
+)
+from .llm import LLMProvider, get_llm_provider
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -32,6 +39,8 @@ def main(arguments: list[str] | None = None) -> int:
     check.add_argument("agent", help="a function that answers a question, such as my_agent.py:ask")
     check.add_argument("--tests", default="tests.json")
     check.add_argument("--quotes", metavar="DOCS", help="answers must quote these files")
+    check.add_argument("--judge", metavar="MODEL", help="judges explanations")
+    check.add_argument("--base-url", help="where the judge runs, if it is a local model")
 
     options = parser.parse_args(arguments)
     try:
@@ -45,10 +54,7 @@ def _draft(options: argparse.Namespace) -> int:
     file = Path(options.tests)
     if file.exists():
         raise ConfigError(f"{file} already exists; choose another name with --tests")
-    provider, _, model = options.model.partition(":")
-    llm = get_llm_provider(
-        LLMLayerConfig(provider=provider, model=model or None, base_url=options.base_url)
-    )
+    llm = _llm(options.model, options.base_url)
     found = draft_cases(llm, options.docs, count=options.count)
     _save(file, found)
     for source, why in found.skipped.items():
@@ -64,7 +70,7 @@ def _review(options: argparse.Namespace) -> int:
     left = [case for case in found.cases if not case.approved]
     for number, case in enumerate(left, 1):
         print(f"\n{number} of {len(left)}: {case.question}")
-        print(f"  answer: {case.answer}\n  needs:  {', '.join(case.must_have)}")
+        print(f"  answer: {case.answer}\n  needs:  {case.rule or ', '.join(case.must_have)}")
         print(f"  proof:  {case.quote!r} ({case.source})")
         reply = input("Keep it? [y]es, [n]o, [l]ater, [q]uit: ").strip().lower()[:1]
         if reply == "q":
@@ -80,15 +86,35 @@ def _review(options: argparse.Namespace) -> int:
 
 
 def _check(options: argparse.Namespace) -> int:
-    cases = _load(Path(options.tests)).to_cases()
-    if not cases:
+    found = _load(Path(options.tests))
+    found.cases = [case for case in found.cases if case.approved]
+    if not found.cases:
         raise ConfigError("no question is approved yet; run: agentcrux review")
+    judge = LLMJudgeProvider(_llm(options.judge, options.base_url)) if options.judge else None
+    unchecked = [case for case in found.cases if case.rule and judge is None]
+    found.cases = [case for case in found.cases if case not in unchecked]
+    cases = found.to_cases(judge)
     if options.quotes:
         quoted = quotes_from(options.quotes)
         cases = [Case(case.question, [*case.checks, quoted]) for case in cases]
-    report = evaluate(_function(options.agent), cases)
-    print(report)
-    return 0 if report.ok else 1
+    agent = _function(options.agent)
+    passed = True
+    if cases:
+        report = evaluate(agent, cases)
+        print(report)
+        passed = report.ok
+    for case in unchecked:
+        print(f"NOT CHECKED  {case.question}")
+    if unchecked:
+        print("Explanations need a model to judge them, such as --judge anthropic:claude-haiku-5-5")
+    return 0 if passed and not unchecked else 1
+
+
+def _llm(name: str, base_url: str | None) -> LLMProvider:
+    provider, _, model = name.partition(":")
+    return get_llm_provider(
+        LLMLayerConfig(provider=provider, model=model or None, base_url=base_url)
+    )
 
 
 def _function(name: str) -> Callable[[str], Any]:

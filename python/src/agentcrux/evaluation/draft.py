@@ -10,13 +10,14 @@ from pydantic import BaseModel, Field
 
 from .._search import words
 from ..context.base import split_texts
-from ..errors import AgentCruxError, DocumentError
+from ..errors import AgentCruxError, ConfigError, DocumentError
 from ..knowledge.readers import read_document
 from ..knowledge.split import split
 from ..knowledge.sqlite_provider import _absolute, _files
 from ..llm import LLMProvider
-from .base import Verdict
-from .checks import Answer, Check, FunctionCheck, contains, contains_number
+from .base import JudgeProvider, Verdict
+from .checks import Answer, Check, FunctionCheck, contains, contains_number, judged
+from .llm_provider import LLMJudgeProvider
 from .runner import Case
 
 _PART_TOKENS = 6_000
@@ -32,10 +33,14 @@ For each one, give:
 to have only one right answer, also if other parts give similar figures for other conditions. It \
 doesn't mention "the document", or a section, table or figure by its number.
 - answer: short and complete.
-- must_have: the one to three shortest pieces that every right answer has, such as a number \
-without its unit, a name or a term. No whole sentences, nothing that could be worded in another \
-way, and nothing that is already in the question. Give the two sides of an arrow \
-or other symbol as separate pieces.
+- must_have: for a question about facts, the one to three shortest pieces that every right \
+answer has, such as a number without its unit, or a name. Nothing that could be worded in another \
+way, and nothing that is already in the question. Give the two sides of an arrow or other symbol \
+as separate pieces. Leave it empty for a question that asks for an explanation, such as why, how \
+or whether.
+- rule: for an explanation, what an answer has to say to be right, in one sentence that starts \
+with "Says", with the facts in it. Only what the question asks for, not every detail of your \
+answer. Leave it empty for a question about facts.
 - quote: the words that prove the answer, copied exactly from one place, as short as possible. \
 Everything in must_have is in it.
 
@@ -56,6 +61,7 @@ class _Drafted(BaseModel):
     question: str
     answer: str
     must_have: list[str]
+    rule: str
     quote: str
 
 
@@ -73,7 +79,9 @@ class DraftedCase(BaseModel):
     question: str
     answer: str
     must_have: list[str]
-    """What an answer needs to pass."""
+    """The numbers and names that an answer needs, if it is about facts."""
+    rule: str = ""
+    """What an answer has to say, if it is an explanation. A model judges that."""
     quote: str
     """The words in the document that prove it."""
     source: str
@@ -91,13 +99,12 @@ class DraftedCases(BaseModel):
     """Documents that couldn't be read, and why."""
     cost: float | None = None
 
-    def to_cases(self) -> list[Case]:
-        """The approved ones, for evaluate()."""
-        return [
-            Case(drafted.question, [_has(text) for text in drafted.must_have])
-            for drafted in self.cases
-            if drafted.approved
-        ]
+    def to_cases(self, judge: JudgeProvider | None = None) -> list[Case]:
+        """The approved ones, for evaluate(). Those with a rule need a judge."""
+        approved = [case for case in self.cases if case.approved]
+        if judge is None and any(case.rule for case in approved):
+            raise ConfigError("some questions ask for an explanation, which needs a judge")
+        return [Case(case.question, _checks(case, judge)) for case in approved]
 
 
 @dataclass
@@ -114,10 +121,12 @@ def draft_cases(llm: LLMProvider, path: str | Path, *, count: int = 10) -> Draft
     gives another answer when asked again. What is left can still be wrong or not
     worth asking, so read each one and set `approved`.
 
-    There are two calls for every 6,000 tokens or so that are used. Of a large
+    There are two calls for every 6,000 tokens or so that are used, and a short one
+    for each question that asks for an explanation. Of a large
     folder, only as many parts as there are questions are used, spread evenly.
     """
     result = DraftedCases()
+    judge = LLMJudgeProvider(llm)
     parts = [
         _Part(source, "\n\n".join(group))
         for source, passages in _passages(path, result.skipped)
@@ -149,7 +158,12 @@ def draft_cases(llm: LLMProvider, path: str | Path, *, count: int = 10) -> Draft
         _add_cost(result, reply.cost)
         answers = [*reply.output.answers, *[""] * len(drafted)]
         for case, answer in zip(drafted, answers, strict=False):
-            if all(_passes(text, answer) for text in case.must_have):
+            verdicts = [
+                check.check(Answer(case.question, answer)) for check in _checks(case, judge)
+            ]
+            for verdict in verdicts:
+                _add_cost(result, verdict.cost)
+            if all(verdict.passed for verdict in verdicts):
                 fields = case.model_dump()
                 result.cases.append(DraftedCase(**fields, source=part.source))
             else:
@@ -223,6 +237,10 @@ def _spread(parts: list[_Part], count: int) -> list[_Part]:
 def _problem(case: _Drafted, text: str) -> str:
     if _plain(case.quote) not in _plain(text):
         return f"its quote isn't in the document: {case.quote}"
+    if case.must_have and case.rule:
+        return "it is both about facts and an explanation"
+    if case.rule.strip():
+        return ""
     if not case.must_have or not all(_plain(each).strip() for each in case.must_have):
         return "it doesn't say what an answer needs"
     for each in case.must_have:
@@ -231,6 +249,12 @@ def _problem(case: _Drafted, text: str) -> str:
         if _passes(each, case.question):
             return f"the question gives away {each!r}"
     return ""
+
+
+def _checks(case: _Drafted | DraftedCase, judge: JudgeProvider | None) -> list[Check]:
+    if case.rule and judge is not None:
+        return [judged(case.rule, by=judge)]
+    return [_has(text) for text in case.must_have]
 
 
 def _has(text: str) -> Check:

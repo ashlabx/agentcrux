@@ -1,12 +1,18 @@
 import pytest
 
 from agentcrux.cli import main
-from agentcrux.evaluation import Answer, DraftedCases, draft_cases, quotes_from
+from agentcrux.errors import ConfigError
+from agentcrux.evaluation import Answer, DraftedCases, MockJudgeProvider, draft_cases, quotes_from
 from agentcrux.llm import MockLLMProvider
 
 
-def case(question="How long?", answer="14 days", must_have=("14",), quote="They take 14 days"):
-    return dict(question=question, answer=answer, must_have=list(must_have), quote=quote)
+def case(
+    question="How long?", answer="14 days", must_have=("14",), quote="They take 14 days", rule=""
+):
+    return dict(question=question, answer=answer, must_have=list(must_have), quote=quote, rule=rule)
+
+
+WHY = case("Why so long?", "Sam decides", [], "Sam decides", "Says that Sam has to decide")
 
 
 @pytest.fixture
@@ -35,6 +41,45 @@ def test_only_proven_questions_are_kept(docs):
     assert "Write 6 questions" in llm.requests[0].messages[0].content
     assert "14 days" not in llm.requests[1].messages[0].content.split("1. How long?")[1]
     assert found.to_cases() == []
+
+
+def test_explanations_are_judged(docs):
+    both = dict(WHY, question="Both?", must_have=["Sam"])
+    other = dict(WHY, question="Why not?")
+    llm = MockLLMProvider(
+        replies=[
+            {"cases": [WHY, both, other]},
+            {"answers": ["It is up to Sam", "No idea"]},
+            {"reason": "It does", "passed": True},
+            {"reason": "It doesn't", "passed": False},
+        ]
+    )
+    found = draft_cases(llm, docs, count=3)
+    assert [each.question for each in found.cases] == ["Why so long?"]
+    assert list(found.rejected) == ["Both?", "Why not?"]
+
+    assert found.to_cases() == []
+    found.cases[0].approved = True
+    with pytest.raises(ConfigError, match="judge"):
+        found.to_cases()
+    [ready] = found.to_cases(MockJudgeProvider([False]))
+    assert not ready.checks[0].check(Answer("Why so long?", "Sam decides")).passed
+
+
+def test_the_command_says_what_was_not_checked(docs, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    cases = [dict(each, source="a", approved=True) for each in (case(), WHY)]
+    (tmp_path / "tests.json").write_text(DraftedCases(cases=cases).model_dump_json())
+    (tmp_path / "bot.py").write_text("def ask(question): return '14, says Sam'")
+    assert main(["check", "bot.py:ask"]) == 1
+    shown = capsys.readouterr().out
+    assert "1 of 1 passed" in shown
+    assert "NOT CHECKED  Why so long?" in shown
+
+    llm = MockLLMProvider(replies=[{"reason": "It does", "passed": True}])
+    monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
+    assert main(["check", "bot.py:ask", "--judge", "mock"]) == 0
+    assert "2 of 2 passed" in capsys.readouterr().out
 
 
 def test_questions_are_spread_over_a_large_folder(docs):
