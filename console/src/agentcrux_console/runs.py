@@ -226,7 +226,7 @@ class Runs:
 
     def cancel(self, id: str) -> None:
         """Take a workflow that hasn't started out of the queue."""
-        if not self.client.list_workflows(workflow_ids=[id], status="ENQUEUED"):
+        if not any(_not_started(w) for w in self._workflows(workflow_ids=[id])):
             raise ConfigError("this has started already")
         self.client.cancel_workflow(id)
 
@@ -239,7 +239,7 @@ class Runs:
         return {
             w.workflow_id: {
                 "state": _summary(w, w.workflow_id in waiting)["state"],
-                "queued": w.status == "ENQUEUED",
+                "queued": _not_started(w),
                 "reply": show(w.output),
                 "error": show_error(w.error),
             }
@@ -496,6 +496,11 @@ def _is_pickle(text: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _not_started(workflow: Any) -> bool:
+    """Whether it is new. DBOS also queues a run for a moment to go on with it after a restart."""
+    return workflow.status == "ENQUEUED" and not workflow.recovery_attempts
 
 
 def _summary(workflow: Any, waiting: bool) -> dict[str, Any]:

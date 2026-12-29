@@ -340,13 +340,16 @@ def serve(*workflows: Callable[..., Any]) -> None:
     """offer() these workflows, and keep the program running until Ctrl-C."""
     offer(*workflows)
     names = ", ".join(workflow.dbos_function_name for workflow in workflows)  # type: ignore[attr-defined]
-    print(f"Ready to run {names}. Chat with it in the agentcrux console. Press Ctrl-C to stop.")
+    print(
+        f"Ready to run {names}. Chat with it in the agentcrux console. Press Ctrl-C to stop.",
+        flush=True,
+    )
     try:
         # Not one endless wait: a Ctrl-C that arrives in another thread wouldn't end it.
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("Stopping.")
+        print("Stopping.", flush=True)
 
 
 def _offer(offers: list[dict[str, Any]]) -> list[dict[str, Any]]:

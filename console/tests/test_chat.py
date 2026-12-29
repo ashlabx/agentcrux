@@ -6,7 +6,8 @@ import time
 
 import pytest
 from agentcrux import ConfigError, Message
-from agentcrux.dbos import DBOS, agent_step, offer
+from agentcrux.dbos import DBOS, DBOSClient, agent_step, offer
+from sqlalchemy import text
 from test_console import console, request, server, store
 from test_dbos import call, chats, paid, pay, script, start, url, wait_for_questions
 
@@ -102,6 +103,31 @@ def test_while_the_program_is_not_running(console, start, url, monkeypatch):
     DBOS(config={**config, "run_admin_server": False})
     DBOS.launch()
     assert last(console, id, "finished")["reply"] == "Hello again"
+
+
+def test_a_run_that_goes_on_after_a_restart(console, chats, pay, start, url):
+    """DBOS queues it again for a moment. It isn't new, and still waits for an answer."""
+
+    @DBOS.workflow(name="expense")
+    def expense(text):
+        return agent_step(script(call(), "Paid 5."), text, [pay], chats=chats).text
+
+    offer(expense)
+    id = console.say("shop", "expense", "5 dollars")["id"]
+    run = last(console, id, "waiting")["run"]
+    client = DBOSClient(system_database_url=url)
+    with client._sys_db.engine.begin() as db:
+        db.execute(text("UPDATE workflow_status SET status = 'ENQUEUED', queue_name = 'none'"))
+    message = console.chat(id)["chat"]["messages"][-1]
+    assert (message["state"], message["queued"], message["late"]) == ("waiting", False, False)
+    with pytest.raises(ConfigError, match="started already"):
+        console.cancel("shop", run)
+    with client._sys_db.engine.begin() as db:
+        db.execute(text("UPDATE workflow_status SET status = 'PENDING'"))
+    client.destroy()
+    (question,) = console.overview()["questions"]
+    console.answer("shop", question["workflow_id"], question["id"], {"type": "approve"})
+    assert last(console, id, "finished")["reply"] == "Paid 5."
 
 
 def test_the_workflows_of_a_project(console, start):
