@@ -23,6 +23,9 @@ Each page shows a real run, and where it falls short.
 
 ## Start here
 
+**Want to chat with your agent, and approve what it does?** Follow [Your first agent with
+approvals](python/docs/start.md), in about ten minutes. Or begin with a few lines of Python, as below.
+
 This agent runs entirely on your computer. You need Python 3.11 or later and
 [Ollama](https://ollama.com), but no account or API key.
 

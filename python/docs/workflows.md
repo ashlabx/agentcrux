@@ -40,6 +40,8 @@ A workflow is plain Python, so use `if`, loops and functions as usual. For steps
 start other workflows with `DBOS.start_workflow()`, and call `get_result()` on each. No server is
 needed: DBOS keeps its records in a file.
 
+To skip the setup, [describe your agents in a file](apps.md).
+
 ## Which kind of step
 
 After a crash, DBOS runs the step that hadn't finished once more, from its start. So choose by what
@@ -77,6 +79,13 @@ as it takes, even if you restart the program.
 To answer from another program, such as a web page, pass
 `client=DBOSClient(system_database_url=...)` to both functions.
 
+## Starting from the console
+
+`serve(handle_return)` keeps a program running, and lets the
+[agentcrux console](../../console/README.md#chat-with-a-workflow) start the workflow from a chat.
+Call it after `DBOS.launch()`. The workflow gets the message as its first argument, and the earlier
+messages as `history`, if it has such a parameter.
+
 ## Good to know
 
 - **Call `agent_step()` from the workflow itself**, not from inside a step.
@@ -93,7 +102,7 @@ To answer from another program, such as a web page, pass
 - **`run.cost`** leaves out what was spent before a crash.
 - **Not yet:** `async` workflows, and streaming.
 
-Examples: [`refund_workflow.py`](../examples/refund_workflow.py), which you can crash yourself, and
-[`team_workflow.py`](../examples/team_workflow.py), in which six agents work on one complaint.
+Example: [`refund_workflow.py`](../examples/refund_workflow.py), which you can crash yourself. It
+works offline. [Programs from a config](apps.md) has more.
 
 [All pages](README.md)
