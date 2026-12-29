@@ -10,6 +10,8 @@ for you, and the console shows every step and its cost.
 pip install "agentcrux[anthropic,dbos,otel]"
 ```
 
+New here? [Start with this guide](start.md), which goes through it step by step.
+
 ## One agent
 
 `agentcrux.toml`:

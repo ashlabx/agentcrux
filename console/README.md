@@ -8,6 +8,8 @@ nothing leaves your computer.
 
 It is a program of its own. Your agents don't need it, and carry on when it isn't running.
 
+New here? [This guide](../python/docs/start.md) goes from nothing to an agent that you chat with.
+
 ## Start
 
 It isn't on PyPI yet. From a copy of this repository, in the `console` folder:
