@@ -111,6 +111,15 @@ class Console:
             return None
         spans = self.telemetry.spans(project, workflow=id)
         _attach(found["columns"], spans)
+        inner = self.telemetry.inner_costs(project, id)
+        for node in (node for column in found["columns"] for node in column if node.get("child")):
+            costs = [
+                cost
+                for workflow, cost in inner.items()
+                if workflow == node["child"] or workflow.startswith(f"{node['child']}-")
+            ]
+            if costs:
+                node["cost"] = sum(costs)
         cost = self.telemetry.costs(project, [id]).get(id)
         if cost is None and any(span["cost"] is not None for span in spans):  # an inner workflow
             cost = sum(span["cost"] or 0 for span in spans)

@@ -127,6 +127,7 @@ def test_a_workflow_has_the_costs_of_everything_inside_it(console, start, chats,
     writers = [node for column in run["columns"] for node in column if node["name"] == "writer"]
     assert [node["cost"] for node in writers] == costs[1:]
     assert [len(node["calls"]) for node in writers] == [1, 1]
+    assert run["columns"][0][0]["cost"] == costs[0]
     inner = console.run("shop", run["columns"][0][0]["child"])
     assert inner["cost"] == costs[0]
     assert console.dashboard()["costly"] == [

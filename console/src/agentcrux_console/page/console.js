@@ -347,7 +347,7 @@ function question(q, inChat = false) {
     q.said ? el("div", {}, el("h3", {}, "The agent’s explanation"), el("p", { class: "wrap" }, plain(q.said))) : null,
     input,
     el("div", { class: "row actions" }, buttons),
-    q.facts.length ? el("div", {}, el("h3", {}, "Findings from earlier steps"), fields(Object.fromEntries(q.facts.map((f, i) => [q.facts.findIndex((o) => o.name === f.name) === i ? f.name : `${f.name} (${i + 1})`, f.text])))) : null,
+    q.facts.length && !inChat ? el("div", {}, el("h3", {}, "Findings from earlier steps"), fields(Object.fromEntries(q.facts.map((f, i) => [q.facts.findIndex((o) => o.name === f.name) === i ? f.name : `${f.name} (${i + 1})`, f.text])))) : null,
     q.asked && !inChat ? el("div", {}, el("h3", {}, `Instructions to ${q.asker}`), el("pre", {}, plain(q.asked))) : null);
 }
 
@@ -540,7 +540,7 @@ function row({ id, state: kind, name, line, depth = 0, from = 0, share, time, co
 
 function stepRow(project, step, longest) {
   const time = working(step);
-  const line = step.state === "done" ? step.output.split("\n")[0] : step.state === "failed" ? step.error : STATES[step.state];
+  const line = step.state === "done" ? step.output.slice(0, 300).replace(/\s+/g, " ") : step.state === "failed" ? step.error : STATES[step.state];
   return row({ id: step.id, state: step.state, name: step.name, line: plain(line || ""), share: time / longest, time: time || null, cost: step.cost }, () => [
     step.child ? el("a", { class: "link", href: runLink(project, step.child) }, "Open the steps of this workflow") : null,
     (step.trace || []).map(part),

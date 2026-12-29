@@ -180,6 +180,16 @@ class Telemetry:
             )
             return dict(rows.fetchall())
 
+    def inner_costs(self, project: str, id: str) -> dict[str, float]:
+        """What the workflows cost that a workflow started, by id. DBOS makes their ids of its."""
+        with self._database() as db:
+            rows = db.execute(
+                "SELECT workflow, sum(cost) FROM spans WHERE project = ? AND workflow > ? "
+                "AND workflow < ? GROUP BY workflow HAVING sum(cost) IS NOT NULL",
+                (project, f"{id}-", f"{id}."),  # "." is what follows "-"
+            )
+            return dict(rows.fetchall())
+
     def spans(self, project: str, *, trace: str = "", workflow: str = "") -> list[dict[str, Any]]:
         """Everything in one trace that isn't part of a workflow, or in one workflow."""
         where = "trace = ? AND root IS NULL" if trace else "workflow = ?"
