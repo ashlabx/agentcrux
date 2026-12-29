@@ -6,25 +6,22 @@ Settings in `config.extra`:
     service_name      default "agentcrux"
     traces_endpoint   default http://localhost:4318/v1/traces
     logs_endpoint     default http://localhost:4318/v1/logs
-    optional          True to drop data while nothing listens there, instead of retrying
     headers           header name -> value
     headers_env       header name -> environment variable; use this for API keys
 """
 
-import socket
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
-from urllib.parse import urlsplit
 
 from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.logs import SeverityNumber
 from opentelemetry.sdk.logs import LoggerProvider
-from opentelemetry.sdk.logs.export import BatchLogRecordProcessor, LogRecordExportResult
+from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExportResult
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.trace import Span as NativeSpan
 from opentelemetry.trace import Status, StatusCode
 
@@ -39,25 +36,6 @@ _SEVERITY = {
     "ERROR": SeverityNumber.ERROR,
     "CRITICAL": SeverityNumber.FATAL,
 }
-
-
-class _Optional:
-    """An exporter that drops what it gets while nobody listens."""
-
-    def __init__(self, exporter: Any, endpoint: str, dropped: Any) -> None:
-        self._exporter, self._dropped = exporter, dropped
-        url = urlsplit(endpoint)
-        self._address = (url.hostname, url.port or (443 if url.scheme == "https" else 80))
-
-    def export(self, batch: Sequence[Any], **options: Any) -> Any:
-        try:
-            socket.create_connection(self._address, timeout=2).close()
-        except OSError:
-            return self._dropped
-        return self._exporter.export(batch, **options)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._exporter, name)
 
 
 class _OtelSpan(Span):
@@ -87,17 +65,15 @@ class OtelObservabilityProvider(ObservabilityProvider):
         if tracer_provider is None:
             endpoint = extra.get("traces_endpoint", "http://localhost:4318/v1/traces")
             tracer_provider = TracerProvider(resource=resource)
-            spans: Any = OTLPSpanExporter(endpoint=endpoint, headers=headers)
-            if extra.get("optional"):
-                spans = _Optional(spans, endpoint, SpanExportResult.SUCCESS)
-            tracer_provider.add_span_processor(BatchSpanProcessor(spans))
+            tracer_provider.add_span_processor(
+                BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint, headers=headers))
+            )
         if logger_provider is None:
             endpoint = extra.get("logs_endpoint", "http://localhost:4318/v1/logs")
             logger_provider = LoggerProvider(resource=resource)
-            logs: Any = OTLPLogExporter(endpoint=endpoint, headers=headers)
-            if extra.get("optional"):
-                logs = _Optional(logs, endpoint, LogRecordExportResult.SUCCESS)
-            logger_provider.add_log_record_processor(BatchLogRecordProcessor(logs))
+            logger_provider.add_log_record_processor(
+                BatchLogRecordProcessor(OTLPLogExporter(endpoint=endpoint, headers=headers))
+            )
 
         self._tracer_provider = tracer_provider
         self._logger_provider = logger_provider
