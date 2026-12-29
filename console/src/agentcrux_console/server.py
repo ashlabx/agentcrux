@@ -44,6 +44,18 @@ PORT = 4318
 """Where programs send OpenTelemetry data unless told otherwise."""
 
 
+def _answer(console: Console, data: Any) -> None:
+    console.answer(data["project"], data["workflow_id"], data["question_id"], data["answer"])
+
+
+def _add(console: Console, data: Any) -> dict[str, Any]:
+    return console.add(data["file"], data["name"])
+
+
+def _remove(console: Console, data: Any) -> None:
+    console.remove(data["name"])
+
+
 class ConsoleServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"  # on Windows it would let others share the port
@@ -93,6 +105,8 @@ class _Handler(BaseHTTPRequestHandler):
                 )
             elif url.path == "/api/run":
                 self._reply(lambda console: console.run(query["project"], query["id"]))
+            elif url.path == "/api/folders":
+                self._reply(lambda console: console.look(query.get("path", "")))
             elif url.path == "/api/answers":
                 self._reply(lambda console: console.answers())
             else:
@@ -105,19 +119,12 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         length = self.headers.get("Content-Length", "")
-        if self.path != "/api/answer" or not length.isdigit() or int(length) > _LARGEST:
+        work = {"/api/answer": _answer, "/api/add": _add, "/api/remove": _remove}.get(self.path)
+        if not work or not length.isdigit() or int(length) > _LARGEST:
             self._send_error(HTTPStatus.BAD_REQUEST, "this request can't be used")
             return
         body = self.rfile.read(int(length))
-
-        def answer(console: Console) -> dict[str, Any]:
-            data = json.loads(body)
-            console.answer(
-                data["project"], data["workflow_id"], data["question_id"], data["answer"]
-            )
-            return {}
-
-        self._reply(answer)
+        self._reply(lambda console: work(console, json.loads(body)) or {})
 
     def _receive(self) -> None:
         """OpenTelemetry data. Any program on this computer may send it, but no website: a

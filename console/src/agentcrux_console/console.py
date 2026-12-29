@@ -4,10 +4,12 @@ import math
 import threading
 from collections.abc import Callable
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any, TypeVar
 
 from agentcrux import ConfigError
 
+from . import folders
 from .runs import Runs
 from .store import Project, Store
 from .telemetry import Telemetry, midnight
@@ -169,6 +171,35 @@ class Console:
 
     def answers(self) -> dict[str, Any]:
         return {"answers": self.store.answers()}
+
+    def look(self, place: str = "") -> dict[str, Any]:
+        """What is in a folder. It starts next to the projects that are there already."""
+        projects = self.store.projects()
+        if not place:
+            files = [Path(p.workflows) for p in projects if "://" not in p.workflows]
+            near = [file.parent.parent for file in files if file.parent.parent.is_dir()]
+            place = str(near[-1] if near else Path.home())
+        found = folders.look(place)
+        names = {project.workflows: project.name for project in projects}
+        for one in found["found"] + [f for folder in found["folders"] for f in folder["found"]]:
+            one["project"] = names.get(str(Path(one["file"]).resolve()), "")
+        return found
+
+    def add(self, file: str, name: str) -> dict[str, Any]:
+        """Add a project that `look()` found."""
+        if folders.runs_in(Path(file)) is None:
+            raise ConfigError(f"there are no workflows in {file}")
+        return {"name": self.store.add(file, name.strip() or None).name}
+
+    def remove(self, name: str) -> None:
+        """Stop showing a project. Its files stay as they are."""
+        project = self._project(name)
+        self.store.remove(name)
+        with self._lock:
+            lock = self._locks.setdefault(project, threading.Lock())
+        with lock:
+            if runs := self._open.pop(project, None):
+                runs.close()
 
     def _project(self, name: str) -> Project:
         for project in self.store.projects():

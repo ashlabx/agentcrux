@@ -5,18 +5,21 @@ import http.client
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import threading
+from contextlib import closing
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 from agentcrux import ConfigError
 from agentcrux.dbos import agent_step
 from test_dbos import call, chats, paid, pay, script, start, url, wait_for_questions
 
-from agentcrux_console import Console, ConsoleServer, Project, Store, Telemetry
+from agentcrux_console import Console, ConsoleServer, Project, Store, Telemetry, folders
 from agentcrux_console.cli import main
 
 
@@ -138,7 +141,7 @@ def test_the_store(store, tmp_path):
     other = tmp_path / "deeper" / "shop"
     other.mkdir(parents=True)
     (other / "workflows.db").touch()
-    with pytest.raises(ConfigError, match="--name"):
+    with pytest.raises(ConfigError, match="choose another name"):
         store.add(str(other))
     store.add(str(other), "second")
     store.remove("shop")
@@ -221,6 +224,9 @@ def test_others_can_neither_read_nor_answer(server, start, chats, pay, paid, hea
         ("GET", "/api/overview", None),
         ("GET", "/api/runs", None),
         ("GET", "/api/answers", None),
+        ("GET", "/api/folders", None),
+        ("POST", "/api/add", "{}"),
+        ("POST", "/api/remove", '{"name": "shop"}'),
         ("GET", "/api/run?project=shop&id=w", None),
         ("POST", "/api/answer", json.dumps(reply)),
     ):
@@ -255,6 +261,64 @@ def test_an_answer_that_is_not_understood_changes_nothing(server, start, chats, 
     assert wait_for_questions() == [question] and paid == []
     server.console.answer("shop", "w", question.id, {"type": "decline"})
     handle.get_result()
+
+
+def test_finding_and_adding_a_project(server, store, start, tmp_path):
+    start(lambda: "ok").get_result()
+
+    def look(path=""):
+        status, body, _ = request(server, "GET", f"/api/folders?{urlencode({'path': path})}")
+        return status, json.loads(body)
+
+    def post(path, **data):
+        status, body, _ = request(server, "POST", path, json.dumps(data))
+        return status, json.loads(body)
+
+    parent, folder = tmp_path.resolve() / "all", tmp_path.resolve() / "all" / "my #1 shop?"
+    (parent / ".hidden").mkdir(parents=True)
+    folder.mkdir()
+    server.console.close()  # so that the copy has everything
+    source = sqlite3.connect(tmp_path / "dbos.db")
+    file = str(folder / "any.sqlite")
+    with closing(source), closing(sqlite3.connect(file)) as copy:
+        source.backup(copy)
+    (folder / "notes.db").write_text("something else")
+    sqlite3.connect(folder / "empty.db").close()
+    with closing(sqlite3.connect(folder / "other.db")) as other:
+        other.execute("CREATE TABLE cooking (recipe TEXT)")
+
+    status, found = look(str(parent))
+    assert (status, found["path"], found["up"]) == (200, str(parent), str(parent.parent))
+    found_file = {"file": file, "runs": 1, "project": ""}
+    assert found["folders"] == [{"name": folder.name, "path": str(folder), "found": [found_file]}]
+    assert found["found"] == []
+    assert look(str(folder))[1]["found"] == [found_file]
+    assert look(file)[1]["path"] == str(folder)
+    assert look()[1]["path"] == str(tmp_path.resolve().parent)  # next to the project "shop"
+    for wrong in (str(tmp_path / "nowhere"), "all"):
+        assert look(wrong)[0] == 400
+
+    assert post("/api/add", file=str(folder / "other.db"), name="")[0] == 400
+    status, reply = post("/api/add", file=file, name="shop")
+    assert status == 400 and "choose another name" in reply["error"]
+    assert post("/api/add", file=file, name=" ") == (200, {"name": folder.name})
+    assert look(str(folder))[1]["found"][0]["project"] == folder.name
+    assert [r["id"] for r in server.console.runs(project=folder.name)["runs"]] == ["w"]
+
+    assert post("/api/remove", name=folder.name) == (200, {})
+    assert post("/api/remove", name=folder.name)[0] == 400
+    assert [p.name for p in store.projects()] == ["shop"] and Path(file).exists()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="only macOS asks the user")
+def test_it_only_looks_into_private_folders_when_asked(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for name in ("Downloads", "work"):
+        (tmp_path / name).mkdir()
+        with closing(sqlite3.connect(tmp_path / name / "w.db")) as db:
+            db.execute("CREATE TABLE workflow_status (id TEXT)")
+    assert [len(f["found"]) for f in folders.look("~")["folders"]] == [0, 1]
+    assert len(folders.look("~/Downloads")["found"]) == 1
 
 
 def test_requests_that_make_no_sense(server):

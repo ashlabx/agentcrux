@@ -54,7 +54,9 @@ class Runs:
             file = Path(workflows).expanduser().absolute()
             if not file.is_file():
                 raise ConfigError(f"there is no {file}; name the file that DBOS keeps workflows in")
-            workflows = f"sqlite:///{file.as_posix()}"
+            # In a URL, these two would mean something else.
+            path = file.as_posix().replace("%", "%25").replace("?", "%3F")
+            workflows = f"sqlite:///{path}"
         # It warns about each value that only the workflow's own program can read.
         logging.getLogger("dbos").setLevel(logging.ERROR)
         self.client = DBOSClient(system_database_url=workflows)

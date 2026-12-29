@@ -90,7 +90,7 @@ class Store:
             ).fetchone()
             if row and row[0] != project.workflows:
                 raise ConfigError(
-                    f"there is another project called {project.name}; choose a name with --name"
+                    f"there is another project called {project.name}; choose another name"
                 )
             db.execute(
                 "INSERT OR REPLACE INTO projects VALUES (?, ?, ?)",

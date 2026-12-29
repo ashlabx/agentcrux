@@ -106,6 +106,7 @@ const state = {
   trace: null, dash: null, days: 7, board: "overview",  // the dashboards
   tab: "waiting", question: null, mode: "", text: "", bad: "",  // the inbox
   step: null,  // the step that is open
+  place: "", typed: null, folders: null, adding: null, removing: "",  // the projects
   loaded: false,
 };
 let held = null;  // an answer that can still be undone
@@ -114,17 +115,18 @@ let drawn = "";
 const key = (q) => `${q.project}/${q.workflow_id}/${q.id}`;
 const open = () => state.overview.questions.filter((q) => !(held && key(held.question) === key(q)));
 
-/** ["inbox"], ["runs"], ["run" or "trace", project, id], ["dashboards"] or ["projects"] */
+/** ["inbox"], ["runs"], ["run" or "trace", project, id], ["dashboards"], ["projects"] or ["add"] */
 function route() {
   const parts = location.hash.slice(1).split("/").map((part) => {
     try { return decodeURIComponent(part); } catch { return ""; }
   });
   if (["run", "trace"].includes(parts[0]) && parts.length === 3) return parts;
-  return ["runs", "dashboards", "projects"].includes(parts[0]) ? [parts[0]] : ["inbox"];
+  return ["runs", "dashboards", "projects", "add"].includes(parts[0]) ? [parts[0]] : ["inbox"];
 }
 const runLink = (project, id, kind = "workflow") => `#${kind === "trace" ? "trace" : "run"}/${encodeURIComponent(project)}/${encodeURIComponent(id)}`;
 
 let asked = 0;
+let looked = { at: 0, place: null };  // the folder that was read last
 let dashboard = { at: 0, query: "" };  // the last one that was read, as it takes more work
 async function refresh() {
   const mine = ++asked;
@@ -133,11 +135,14 @@ async function refresh() {
     const query = new URLSearchParams({ project: state.project, search: state.search, state: state.kind, day: state.day, limit: state.limit });
     const board = new URLSearchParams({ project: state.project, days: state.days }).toString();
     const stale = board !== dashboard.query || Date.now() - dashboard.at > 10_000;
+    const { place } = state;
+    const look = place !== looked.place || Date.now() - looked.at > 5000;
     const [overview, more] = await Promise.all([
       call("/api/overview"),
       view === "runs" ? call(`/api/runs?${query}`)
         : view === "run" || view === "trace" ? call(`/api/${view}?${new URLSearchParams({ project, id })}`)
         : view === "dashboards" && stale ? call(`/api/dashboard?${board}`)
+        : view === "add" && look ? call(`/api/folders?${new URLSearchParams({ path: place })}`)
           : view === "inbox" && state.tab === "answered" ? call("/api/answers") : null,
     ]);
     if (mine !== asked) return;  // something else was chosen meanwhile
@@ -146,6 +151,9 @@ async function refresh() {
     else if (view === "run" || view === "trace") state[view] = more;
     else if (view === "dashboards") {
       if (more) { state.dash = more; dashboard = { at: Date.now(), query: board }; }
+    }
+    else if (view === "add") {
+      if (more) { state.folders = more; looked = { at: Date.now(), place }; }
     }
     else if (more) state.answers = more.answers;
     state.loaded = true;
@@ -234,8 +242,8 @@ function nothing() {
 }
 
 const addProject = () => el("div", { class: "empty" },
-  el("p", {}, "Add a project by its folder, the one with its workflows.db. It shows up here right away."),
-  el("pre", {}, "agentcrux-console add path/to/project"));
+  el("p", {}, "A project is a folder with a program that runs workflows. Start the program once, then add it here."),
+  button("Add a project", () => startAdding(), "b go"));
 
 function questions(list) {
   const chosen = list.find((q) => key(q) === state.question) || list[0];
@@ -566,15 +574,85 @@ function dashboards() {
 
 // ---------------------------------------------------------------- the projects
 
+async function change(path, body) {
+  try {
+    const done = await call(path, body);
+    state.bad = "";
+    return done;
+  } catch (error) {
+    state.bad = error.message;
+    draw();
+    return null;
+  }
+}
+
+function startAdding() {
+  Object.assign(state, { place: "", typed: null, folders: null, adding: null, bad: "" });
+  looked = { at: 0, place: null };
+  location.hash = "add";
+}
+
 function projects() {
   const list = state.overview.projects;
+  const remove = async (name) => {
+    if (await change("/api/remove", { name })) { state.removing = ""; if (state.project === name) state.project = ""; refresh(); }
+  };
+  if (!list.length) return [el("div", { class: "top" }, el("h1", {}, "Projects")), state.loaded ? addProject() : el("p", { class: "empty" }, "Loading")];
   return [
-    el("div", { class: "top" }, el("h1", {}, "Projects")),
-    list.length ? el("ul", { class: "facts" }, list.map((p) => el("li", {}, el("b", {}, p.name),
-      el("span", { class: "wrap" }, p.place || "Only sends traces. To see its workflows too, add its folder under the same name.", p.problem ? el("span", { class: "warn" }, `\n${plain(p.problem)}`) : null)))) : null,
-    addProject(),
-    list.length ? el("p", { class: "soft" }, "To take one off this page: agentcrux-console remove NAME. Its files stay.") : null,
+    el("div", { class: "top" }, el("h1", {}, "Projects"), button("Add a project", startAdding, "b go")),
+    state.bad ? el("p", { class: "note space", role: "alert" }, plain(state.bad)) : null,
+    el("ul", { class: "facts projects" }, list.map((p) => el("li", {},
+      el("button", { class: "link", click: () => toRuns({ project: p.name }) }, plain(p.name)),
+      el("span", { class: "wrap" }, p.place ? plain(p.place) : "Only sends traces. To see its workflows too, add its folder under the same name.",
+        p.problem ? el("span", { class: "warn" }, `\n${plain(p.problem)}`) : null),
+      !p.place ? el("span") : state.removing === p.name
+        ? el("span", { class: "row" }, el("span", {}, "Its files stay."), button("Remove", () => remove(p.name)), button("Keep", () => { state.removing = ""; draw(); }))
+        : button("Remove", () => { Object.assign(state, { removing: p.name, bad: "" }); draw(); }, "link")))),
   ];
+}
+
+// ---------------------------------------------------------------- adding a project
+
+const lastPart = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path;
+
+function add() {
+  const now = state.folders;
+  const top = el("div", { class: "top" }, el("div", {}, el("a", { class: "link", href: "#projects" }, "← All projects"), el("h1", {}, "Add a project")));
+  if (state.adding) return [top, nameIt()];
+  const go = (path) => { Object.assign(state, { place: path, typed: null, bad: "" }); refresh(); };
+  if (!now) return [top, $("problem").hidden ? el("p", { class: "empty" }, "Loading") : button("Start from the home folder", () => go("~"))];
+  const field = el("input", { id: "place", class: "grow", "aria-label": "Folder", spellcheck: "false", autocomplete: "off", value: state.typed ?? now.path, input: (e) => { state.typed = e.target.value; } });
+  field.addEventListener("keydown", (e) => { if (e.key === "Enter") go(field.value.trim()); });
+  const found = (f, name) => el("li", { class: "folder" }, el("span", { class: "wrap" }, el("b", {}, plain(name)), el("br"),
+    el("small", {}, `${count(f.runs)} ${f.runs === 1 ? "run" : "runs"} in ${plain(lastPart(f.file))}`)),
+  f.project ? el("small", {}, `Added as ${plain(f.project)}`) : button("Add", () => { state.adding = { file: f.file, name: lastPart(f.file.slice(0, -lastPart(f.file).length)) }; state.bad = ""; draw(); $("name").select(); }, "b go"));
+  const all = [...now.found.map((f) => found(f, lastPart(now.path))), ...now.folders.flatMap((folder) => folder.found.map((f) => found(f, folder.name)))];
+  return [top,
+    el("div", { class: "row space" }, field, button("Open", () => go(field.value.trim())),
+      now.up ? button("Up", () => go(now.up)) : null, button("Home", () => go("~"))),
+    el("h2", {}, "With workflows"),
+    all.length ? el("ul", { class: "space" }, all) : el("p", { class: "soft space" }, "None right here. Open the folder of your program. If it’s new, start the program once, and it shows up here."),
+    el("h2", {}, "Folders"),
+    now.folders.length ? el("ul", {}, now.folders.map((folder) => el("li", {}, el("button", { class: "folder open", click: () => { go(folder.path); scrollTo(0, 0); } },
+      el("span", { class: "wrap" }, plain(folder.name)), el("span", { class: "soft", "aria-hidden": "true" }, "›"))))) : el("p", { class: "soft" }, "No folders in here."),
+  ];
+}
+
+function nameIt() {
+  const { file, name } = state.adding;
+  const save = async () => {
+    const done = await change("/api/add", { file, name: state.adding.name });
+    if (done) { state.adding = null; toRuns({ project: done.name }); }
+  };
+  const field = el("input", { id: "name", value: name, autocomplete: "off", input: (e) => { state.adding.name = e.target.value; } });
+  field.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  return el("div", { class: "naming" },
+    el("p", { class: "soft wrap" }, plain(file)),
+    el("label", { for: "name" }, "Name"), field,
+    el("p", { class: "soft" }, "If the program sends traces, use its service_name here, so that the costs end up with the right runs."),
+    el("p", { class: "note" }, "Only add projects that you trust. Reading a project’s records can run code that is hidden in them."),
+    state.bad ? el("p", { class: "warn", role: "alert" }, plain(state.bad)) : null,
+    el("div", { class: "row" }, button("Add this project", save, "b go"), button("Back", () => { Object.assign(state, { adding: null, bad: "" }); draw(); })));
 }
 
 // ---------------------------------------------------------------- drawing
@@ -591,13 +669,13 @@ function draw() {
   if (now === drawn) return;
   drawn = now;
   for (const link of document.querySelectorAll("nav a")) {
-    const on = link.hash === `#${view === "run" || view === "trace" ? "runs" : view}`;
+    const on = link.hash === `#${{ run: "runs", trace: "runs", add: "projects" }[view] || view}`;
     if (on) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
   const active = document.activeElement;
   const [id, from, to] = [active.id, active.selectionStart, active.selectionEnd];
   const opened = [...document.querySelectorAll("#view details")].map((d) => d.open);
-  $("view").replaceChildren(...{ inbox, runs, run, trace, dashboards, projects }[view](...rest).filter(Boolean));
+  $("view").replaceChildren(...{ inbox, runs, run, trace, dashboards, projects, add }[view](...rest).filter(Boolean));
   if (samePlace === location.hash) document.querySelectorAll("#view details").forEach((d, i) => { d.open = Boolean(opened[i]); });
   samePlace = location.hash;
   if (id && $(id) && $("view").contains($(id))) {

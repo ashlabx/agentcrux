@@ -16,13 +16,18 @@ It isn't on PyPI yet. From a copy of this repository, in the `console` folder:
 uv venv
 uv pip install -e ../python -e .
 source .venv/bin/activate
-agentcrux-console add path/to/your/project
 agentcrux-console
 ```
 
-`add` takes the folder with the project's `workflows.db`, or the file or URL that DBOS uses. The
-second command opens the page. Its address stays the same, so you can bookmark it. Projects that
-you add later show up by themselves.
+That opens the page. Its address stays the same, so you can bookmark it. Under **Projects**, choose
+**Add a project**, and open the folder of your program. Folders with workflows are marked. Start a
+new program once, so that it has some.
+
+The same from the command line, which also takes the file or URL that DBOS uses:
+
+```sh
+agentcrux-console add path/to/your/project
+```
 
 That shows your [workflows](../python/docs/workflows.md). For costs, times, and agents that run
 outside a workflow, let your program send its traces too.
@@ -69,6 +74,7 @@ observability.shutdown()  # at the end of the program, to send the rest
 
 - **An answer can release a payment.** The page only listens on this computer, and only opens with
   the address that the command prints. Keep that address to yourself.
+  Whoever has it can also see the names of your folders.
 - **Only add projects that you trust.** DBOS keeps its records in a form that can run code when it is
   read.
 - **An answer is saved even if the project isn't running.** The run goes on once you start it.
