@@ -28,6 +28,7 @@ from typing import Any, ParamSpec, TypeVar
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
 
+from ._telemetry import workflow_step
 from .conversations import ConversationProvider
 from .errors import (
     ConfigError,
@@ -127,14 +128,18 @@ def agent_step(
             )
         if not chat.unfinished:  # it crashed after the answer was saved
             return {"text": chat.messages[-1].content}
-        run = run_tools(
-            llm,
-            chat.messages,
-            tools,
-            save=lambda messages: chats.save(chat, messages),
-            decisions=decisions,
-            **options,
-        )
+        token = workflow_step.set((str(DBOS.workflow_id), name))
+        try:
+            run = run_tools(
+                llm,
+                chat.messages,
+                tools,
+                save=lambda messages: chats.save(chat, messages),
+                decisions=decisions,
+                **options,
+            )
+        finally:
+            workflow_step.reset(token)
         return {
             "text": run.text,
             "usage": run.usage.model_dump(),

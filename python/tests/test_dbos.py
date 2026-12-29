@@ -10,6 +10,9 @@ from pathlib import Path
 
 import pytest
 from dbos import DBOS, DBOSClient, SetWorkflowID
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import BaseModel
 
 from agentcrux import (
@@ -28,10 +31,13 @@ from agentcrux import (
     ToolCall,
     ToolRoundLimitError,
     get_conversation_provider,
+    run_tools,
     tool,
 )
 from agentcrux.dbos import MARK, agent_step, answer, open_questions, run_once
 from agentcrux.llm import MockLLMProvider
+from agentcrux.metrics import InMemoryMetricsProvider
+from agentcrux.observability.otel_provider import OtelObservabilityProvider
 
 APP = Path(__file__).with_name("workflow_app.py")
 
@@ -480,6 +486,26 @@ def test_the_example_with_a_team(tmp_path, approved):
     assert second.returncode == 0, said
     assert said.count("Refunding 39.9 for order 42") == approved
     assert said.count("Email:") == 1 and "Friday" in said
+
+
+def test_spans_say_which_workflow_they_belong_to(start, chats, pay):
+    exporter = InMemorySpanExporter()
+    tracer_provider = TracerProvider()
+    tracer_provider.add_span_processor(SimpleSpanProcessor(exporter))
+    telemetry = {
+        "observability": OtelObservabilityProvider(tracer_provider=tracer_provider),
+        "metrics": InMemoryMetricsProvider(),
+    }
+    llm = MockLLMProvider(replies=[call(), "Done"], **telemetry)
+    options = {"chats": chats, "approve": lambda call: True, "name": "payer", **telemetry}
+    start(lambda: agent_step(llm, "Go", [pay], **options)).get_result()
+    run_tools(MockLLMProvider(**telemetry), "Hi", [], **telemetry)  # outside a workflow
+    spans = exporter.get_finished_spans()
+    inside = [(s.name, s.attributes.get("workflow"), s.attributes.get("step")) for s in spans]
+    names = ["llm.call", "tool.call", "llm.call", "agent.run"]
+    outside = [("llm.call", None, None), ("agent.run", None, None)]
+    assert inside == [(name, "w", "payer") for name in names] + outside
+    assert "payer" not in str(telemetry["metrics"].snapshot())  # each id would be a new series
 
 
 def test_without_the_extra():
