@@ -1,5 +1,6 @@
 """Agents in DBOS workflows. The kill test runs workflow_app.py, and really kills it."""
 
+import contextlib
 import pickle
 import subprocess
 import sys
@@ -29,7 +30,7 @@ from agentcrux import (
     get_conversation_provider,
     tool,
 )
-from agentcrux.dbos import agent_step, answer, open_questions, run_once
+from agentcrux.dbos import MARK, agent_step, answer, open_questions, run_once
 from agentcrux.llm import MockLLMProvider
 
 APP = Path(__file__).with_name("workflow_app.py")
@@ -62,6 +63,13 @@ def start(url):
             return DBOS.start_workflow(DBOS.workflow(name=id)(function))
 
     yield start
+    # Python doesn't exit while a workflow waits, so a test that failed mustn't leave one.
+    end = time.monotonic() + 5
+    while (left := open_questions()) and time.monotonic() < end:
+        for question in left:
+            with contextlib.suppress(Exception):
+                answer(question, Reject("the test is over"))
+        time.sleep(0.05)
     DBOS.destroy(destroy_registry=True, workflow_completion_timeout_sec=0)
 
 
@@ -332,7 +340,9 @@ def interrupted(start, monkeypatch):
         def as_after_a_crash(options, step, *args):
             if options["name"].endswith(".start") and not once:
                 once.append(1)
-                return run_step(options, lambda: None)  # on record, but not from this program
+                return run_step(
+                    options, lambda: {MARK: "step"}
+                )  # on record, but not from this program
             return run_step(options, step, *args)
 
         monkeypatch.setattr(DBOS, "run_step", as_after_a_crash)
@@ -433,6 +443,43 @@ def test_the_example(tmp_path):
     assert "may have run already" in after.stdout
     assert "Checking" not in after.stdout and "Refunding" not in after.stdout
     assert after.stdout.splitlines()[-1] == "Done: I refunded 19.90 for order 42."
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_the_example_with_a_team(tmp_path, approved):
+    example = APP.parent.parent / "examples" / "team_workflow.py"
+    command = [sys.executable, str(example)]
+    pipe = subprocess.PIPE
+    options = {"cwd": tmp_path, "stdin": pipe, "stdout": pipe, "stderr": subprocess.STDOUT}
+    file = tmp_path / "workflows.db"
+
+    def wait_until_asked(client):
+        end = time.monotonic() + 60
+        while time.monotonic() < end:
+            with contextlib.suppress(Exception):  # the program is still making its tables
+                if found := open_questions(client=client):
+                    return found
+            time.sleep(0.1)
+        raise AssertionError("the example asked nothing")
+
+    first = subprocess.Popen(command, text=True, **options)
+    try:
+        while not file.exists():
+            time.sleep(0.05)
+        client = DBOSClient(system_database_url=f"sqlite:///{file}")
+        wait_until_asked(client)
+        client.destroy()
+    finally:
+        first.kill()  # while it waits: the next one goes on from here
+        first.communicate()
+    second = subprocess.Popen(command, text=True, **options)
+    try:
+        said = second.communicate("y\n" if approved else "n\n", timeout=60)[0]
+    finally:
+        second.kill()
+    assert second.returncode == 0, said
+    assert said.count("Refunding 39.9 for order 42") == approved
+    assert said.count("Email:") == 1 and "Friday" in said
 
 
 def test_without_the_extra():

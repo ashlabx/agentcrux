@@ -51,6 +51,8 @@ P = ParamSpec("P")
 R = TypeVar("R")
 
 _EVENT = "agentcrux.questions"
+MARK = "agentcrux"
+"""In what the first half of each step leaves in DBOS, so that other programs can tell it apart."""
 _A_YEAR = 365 * 24 * 3600.0
 
 
@@ -108,13 +110,13 @@ def agent_step(
     schema = options.get("output_schema")
     options["approve"] = options.get("approve") or (lambda call: LATER)
 
-    def start() -> str:
+    def start() -> dict[str, str]:
         id = f"{DBOS.workflow_id}/{name}-{DBOS.step_id}"
         chat = chats.load(id)
         if not chat.messages:
             first = [Message.user(messages)] if isinstance(messages, str) else list(messages)
             chats.save(chat, first)
-        return id
+        return {MARK: "agent", "conversation": id}
 
     def go_on(decisions: Mapping[str, Decision]) -> dict[str, Any]:
         chat = chats.load(id)
@@ -142,7 +144,7 @@ def agent_step(
             ],
         }
 
-    id = DBOS.run_step({"name": f"{name}.start"}, start)
+    id = DBOS.run_step({"name": f"{name}.start"}, start)["conversation"]
     decisions: dict[str, Decision] = {}
     usage: dict[str, int] = {}
     costs = []
@@ -195,9 +197,10 @@ def run_once(function: Callable[P, R]) -> Callable[P, R]:
             # itself isn't, then the program stopped in between.
             first_time = False
 
-            def start() -> None:
+            def start() -> dict[str, str]:
                 nonlocal first_time
                 first_time = True
+                return {MARK: "step"}
 
             def step() -> dict[str, Any]:
                 if first_time:  # noqa: B023

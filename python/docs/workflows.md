@@ -93,6 +93,7 @@ To answer from another program, such as a web page, pass
 - **`run.cost`** leaves out what was spent before a crash.
 - **Not yet:** `async` workflows, and streaming.
 
-Example: [`refund_workflow.py`](../examples/refund_workflow.py), which you can crash yourself.
+Examples: [`refund_workflow.py`](../examples/refund_workflow.py), which you can crash yourself, and
+[`team_workflow.py`](../examples/team_workflow.py), in which six agents work on one complaint.
 
 [All pages](README.md)
