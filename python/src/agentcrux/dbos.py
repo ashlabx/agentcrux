@@ -24,7 +24,7 @@ import json
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, ParamSpec, TypeVar
+from typing import Any, ParamSpec, TypeVar, cast, overload
 
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
@@ -187,19 +187,52 @@ def agent_step(
     )
 
 
-def run_once(function: Callable[P, R]) -> Callable[P, R]:
+@overload
+def run_once(function: Callable[P, R], /) -> Callable[P, R]: ...
+@overload
+def run_once(*, needs_approval: bool = False) -> Callable[[Callable[P, R]], Callable[P, R]]: ...
+def run_once(function: Any = None, /, *, needs_approval: bool = False) -> Any:
     """Make a function a DBOS step that is never repeated without asking.
 
     If the program stops while it runs, the workflow waits for an answer(). RUN_AGAIN
     runs it, Respond(text) uses the text as its result, and Reject(reason) or False
     raises ToolBlocked in the workflow.
+
+    With @run_once(needs_approval=True) it also waits before it runs. True runs it,
+    Edit(...) runs it with other arguments, and the other answers do the same as above.
     """
+    if function is None:
+        return lambda function: _run_once(function, needs_approval)
+    return _run_once(function, needs_approval)
+
+
+def _run_once(function: Callable[P, R], needs_approval: bool) -> Callable[P, R]:
     name = getattr(function, "__name__", type(function).__name__)
     if inspect.iscoroutinefunction(function):
         raise ConfigError(f"run_once() doesn't support async functions yet: {name}")
 
+    def ask(args: Any, kwargs: Any, interrupted: bool) -> dict[str, Any]:
+        arguments = inspect.signature(function).bind(*args, **kwargs).arguments
+        shown = to_jsonable_python(dict(arguments), fallback=str)
+        call = ToolCall(id="", name=name, arguments=shown, interrupted=interrupted)
+        return {"question": _question(str(DBOS.step_id), name, call)}
+
+    def blocked(decision: Decision) -> ToolBlocked:
+        return ToolBlocked(
+            decision.reason if isinstance(decision, Reject) else f"{name} was declined"
+        )
+
     @functools.wraps(function)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        if needs_approval:
+            asked = DBOS.run_step({"name": f"{name}.approval"}, ask, args, kwargs, False)
+            (decision,) = _ask([asked["question"]]).values()
+            if isinstance(decision, Respond):
+                return decision.text
+            if isinstance(decision, Edit):
+                args, kwargs = (), decision.arguments
+            elif decision is not True:
+                raise blocked(decision)
         while True:
             # DBOS runs start() only if it isn't on record yet. If it is, and the step
             # itself isn't, then the program stopped in between.
@@ -212,11 +245,8 @@ def run_once(function: Callable[P, R]) -> Callable[P, R]:
 
             def step() -> dict[str, Any]:
                 if first_time:  # noqa: B023
-                    return {"result": function(*args, **kwargs)}
-                arguments = inspect.signature(function).bind(*args, **kwargs).arguments
-                shown = to_jsonable_python(dict(arguments), fallback=str)
-                call = ToolCall(id="", name=name, arguments=shown, interrupted=True)
-                return {"question": _question(str(DBOS.step_id), name, call)}
+                    return {"result": function(*args, **kwargs)}  # noqa: B023
+                return ask(args, kwargs, True)  # noqa: B023
 
             DBOS.run_step({"name": f"{name}.start"}, start)
             done = DBOS.run_step({"name": name}, step)
@@ -224,13 +254,11 @@ def run_once(function: Callable[P, R]) -> Callable[P, R]:
                 return done["result"]
             (decision,) = _ask([done["question"]]).values()
             if isinstance(decision, Respond):
-                return decision.text  # type: ignore[return-value]
+                return decision.text
             if decision is not RUN_AGAIN:
-                raise ToolBlocked(
-                    decision.reason if isinstance(decision, Reject) else f"{name} was declined"
-                )
+                raise blocked(decision)
 
-    return wrapper
+    return cast(Callable[P, R], wrapper)
 
 
 def open_questions(

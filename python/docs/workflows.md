@@ -40,6 +40,8 @@ A workflow is plain Python, so use `if`, loops and functions as usual. For steps
 start other workflows with `DBOS.start_workflow()`, and call `get_result()` on each. No server is
 needed: DBOS keeps its records in a file.
 
+To skip the setup, [describe your agents in a file](apps.md).
+
 ## Which kind of step
 
 After a crash, DBOS runs the step that hadn't finished once more, from its start. So choose by what
