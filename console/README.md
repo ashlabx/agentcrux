@@ -4,8 +4,7 @@ One page for all your [agentcrux](https://github.com/ashlabx/agentcrux) projects
 See what your workflows did, and answer the questions they wait for. No account is needed, and
 nothing leaves your computer.
 
-> **Early version.** It shows [workflows](../python/docs/workflows.md), and not yet agents that run
-> outside one.
+> **Early version.** Names and pages may still change.
 
 It is a program of its own. Your agents don't need it, and carry on when it isn't running.
 
@@ -25,12 +24,46 @@ agentcrux-console
 second command opens the page. Its address stays the same, so you can bookmark it. Projects that
 you add later show up by themselves.
 
+That shows your [workflows](../python/docs/workflows.md). For costs, times, and agents that run
+outside a workflow, let your program send its traces too.
+
+## Send traces
+
+Install `agentcrux[otel]`, and pass `observability` to the model and to each agent:
+
+```python
+observability = get_observability_provider(
+    ObservabilityLayerConfig(provider="otel", extra={"service_name": "shop"})
+)
+llm = get_llm_provider(
+    LLMLayerConfig(
+        provider="anthropic",
+        model="claude-opus-5-6",
+        pricing=Pricing(input=4, output=20),  # per million tokens
+    ),
+    observability=observability,
+)
+run = run_tools(llm, "Where is parcel 7?", [find_parcel], observability=observability)
+observability.shutdown()  # at the end of the program, to send the rest
+```
+
+- **`service_name`** is the project. Use the name that `agentcrux-console list` shows, so that the
+  costs end up with the right workflows.
+- **The address** needs no setting, as the console listens where OpenTelemetry sends to by default.
+  With another `--port`, set `traces_endpoint` and `logs_endpoint` as well.
+- **Costs** need `pricing`. The console says so when some are missing. For another currency, start it
+  with `--currency €`.
+- **Prompts and replies** are left out unless you set `record_content=True`.
+
 ## What it shows
 
 - **Inbox:** every question, from all projects, with what the run found so far. After you answer,
   you have five seconds to undo it.
 - **Answered:** the answers you gave here. The console can't tell who gave them.
-- **Runs:** search them, and open one to see its steps, the agents' messages and tool calls.
+- **Runs:** search them, and open one to see its steps, the agents' messages and tool calls, and
+  what each cost.
+- **Dashboards:** Overview and Cost. Click a day, a failure or an expensive run to see what is
+  behind it.
 
 ## Good to know
 
@@ -41,5 +74,10 @@ you add later show up by themselves.
 - **An answer is saved even if the project isn't running.** The run goes on once you start it.
 - **"Not finished"** can mean that a run is busy, or that its program has stopped. DBOS doesn't
   record which.
-- **Costs** leave out what was spent before a crash.
-- Its own file is `~/.agentcrux/console.db`, or in the folder you name with `--home`.
+- **Traces are sent every few seconds.** If a program is killed, its last seconds are lost. While the
+  console isn't running, nothing is kept for it.
+- **Traces are deleted after 30 days**, or after `--keep-days`. Workflows stay in their own project.
+- **Costs of workflows** include what was spent before a crash, if their traces were sent. Without
+  traces it's left out.
+- **Any program on this computer can send traces**, so don't take them as proof of anything.
+- Its own files are in `~/.agentcrux`, or in the folder you name with `--home`.

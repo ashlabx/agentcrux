@@ -3,5 +3,6 @@
 from .console import Console
 from .server import ConsoleServer
 from .store import Project, Store
+from .telemetry import Telemetry
 
-__all__ = ["Console", "ConsoleServer", "Project", "Store"]
+__all__ = ["Console", "ConsoleServer", "Project", "Store", "Telemetry"]

@@ -72,7 +72,11 @@ function took(ms) {
   return `${Math.round(ms / 86_400_000)} days`;
 }
 
-const money = (dollars) => (dollars >= 1 ? `$${dollars.toFixed(2)}` : `${(dollars * 100).toFixed(dollars < 0.1 ? 2 : 1)}¢`);
+function money(amount) {
+  const digits = amount === 0 || amount >= 1 ? 2 : amount >= 0.01 ? 3 : 4;
+  return `${state.overview.currency}${amount.toFixed(digits)}`;
+}
+const count = (n) => n.toLocaleString();
 
 // Characters that are invisible, or that reorder the text around them, could hide something.
 const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
@@ -97,8 +101,9 @@ function said(reply) {
 // ---------------------------------------------------------------- state
 
 const state = {
-  overview: { projects: [], questions: [] }, runs: { runs: [], more: false }, run: null, answers: [],
-  project: "", search: "", kind: "", limit: 50,  // what to show in the list of runs
+  overview: { projects: [], questions: [], currency: "" }, runs: { runs: [], more: false }, run: null, answers: [],
+  project: "", search: "", kind: "", day: "", limit: 50,  // what to show in the list of runs
+  trace: null, dash: null, days: 7, board: "overview",  // the dashboards
   tab: "waiting", question: null, mode: "", text: "", bad: "",  // the inbox
   step: null,  // the step that is open
   loaded: false,
@@ -109,38 +114,45 @@ let drawn = "";
 const key = (q) => `${q.project}/${q.workflow_id}/${q.id}`;
 const open = () => state.overview.questions.filter((q) => !(held && key(held.question) === key(q)));
 
-/** ["inbox"], ["runs"], ["run", project, id] or ["projects"] */
+/** ["inbox"], ["runs"], ["run" or "trace", project, id], ["dashboards"] or ["projects"] */
 function route() {
   const parts = location.hash.slice(1).split("/").map((part) => {
     try { return decodeURIComponent(part); } catch { return ""; }
   });
-  if (parts[0] === "run" && parts.length === 3) return parts;
-  return ["runs", "projects"].includes(parts[0]) ? [parts[0]] : ["inbox"];
+  if (["run", "trace"].includes(parts[0]) && parts.length === 3) return parts;
+  return ["runs", "dashboards", "projects"].includes(parts[0]) ? [parts[0]] : ["inbox"];
 }
-const runLink = (project, id) => `#run/${encodeURIComponent(project)}/${encodeURIComponent(id)}`;
+const runLink = (project, id, kind = "workflow") => `#${kind === "trace" ? "trace" : "run"}/${encodeURIComponent(project)}/${encodeURIComponent(id)}`;
 
 let asked = 0;
+let dashboard = { at: 0, query: "" };  // the last one that was read, as it takes more work
 async function refresh() {
   const mine = ++asked;
   const [view, project, id] = route();
   try {
-    const query = new URLSearchParams({ project: state.project, search: state.search, state: state.kind, limit: state.limit });
+    const query = new URLSearchParams({ project: state.project, search: state.search, state: state.kind, day: state.day, limit: state.limit });
+    const board = new URLSearchParams({ project: state.project, days: state.days }).toString();
+    const stale = board !== dashboard.query || Date.now() - dashboard.at > 10_000;
     const [overview, more] = await Promise.all([
       call("/api/overview"),
       view === "runs" ? call(`/api/runs?${query}`)
-        : view === "run" ? call(`/api/run?${new URLSearchParams({ project, id })}`)
+        : view === "run" || view === "trace" ? call(`/api/${view}?${new URLSearchParams({ project, id })}`)
+        : view === "dashboards" && stale ? call(`/api/dashboard?${board}`)
           : view === "inbox" && state.tab === "answered" ? call("/api/answers") : null,
     ]);
     if (mine !== asked) return;  // something else was chosen meanwhile
     state.overview = overview;
     if (view === "runs") state.runs = more;
-    else if (view === "run") state.run = more;
+    else if (view === "run" || view === "trace") state[view] = more;
+    else if (view === "dashboards") {
+      if (more) { state.dash = more; dashboard = { at: Date.now(), query: board }; }
+    }
     else if (more) state.answers = more.answers;
     state.loaded = true;
     $("problem").hidden = true;
   } catch (error) {
     if (mine !== asked) return;
-    if (view === "run") state.run = null;
+    if (view === "run" || view === "trace") state[view] = null;
     $("problem").textContent = error.message;
     $("problem").hidden = false;
   }
@@ -291,25 +303,33 @@ function history_() {
 
 // ---------------------------------------------------------------- the list of runs
 
+const pick = (id, label, now, choices, set) => el("select", { id, "aria-label": label, input: (e) => { set(e.target.value); state.limit = 50; refresh(); } },
+  choices.map(([v, text]) => { const o = el("option", { value: v }, text); o.selected = String(v) === String(now); return o; }));
+const pickProject = () => pick("project", "Project", state.project, [["", "All projects"], ...state.overview.projects.map((p) => [p.name, p.name])], (v) => { state.project = v; });
+
+const NAMES = { "agent.run": "Agent", "llm.call": "Model call", "embedding.call": "Embedding" };
+const nameOf = (r) => NAMES[r.name] || r.name;
+const shortDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }); };
+
 function runs() {
-  const pick = (id, label, now, choices, set) => el("select", { id, "aria-label": label, input: (e) => { set(e.target.value); state.limit = 50; refresh(); } },
-    choices.map(([v, text]) => { const o = el("option", { value: v }, text); o.selected = v === now; return o; }));
   const found = state.runs.runs;
   return [
     el("div", { class: "top" }, el("h1", {}, "Runs"),
-      pick("project", "Project", state.project, [["", "All projects"], ...state.overview.projects.map((p) => [p.name, p.name])], (v) => { state.project = v; })),
+      pickProject()),
     el("div", { class: "row space" },
       el("input", { id: "search", type: "search", class: "grow", placeholder: "Search by name", "aria-label": "Search runs", value: state.search, input: (e) => { state.search = e.target.value; state.limit = 50; refresh(); } }),
-      pick("kind", "State", state.kind, [["", "Any state"], ...["waiting", "unfinished", "failed", "finished", "cancelled"].map((s) => [s, STATES[s]])], (v) => { state.kind = v; })),
+      pick("kind", "State", state.kind, [["", "Any state"], ...["waiting", "unfinished", "failed", "finished", "cancelled"].map((s) => [s, STATES[s]])], (v) => { state.kind = v; }),
+      state.day ? button(`${shortDay(state.day)} ✕`, () => { state.day = ""; refresh(); }) : null),
     ...problems(),
     found.length ? el("div", {},
-      el("div", { class: "head" }, el("span", {}, "Run"), el("span", {}, "State"), el("span", {}, "Project"), el("span", { class: "num" }, "Time, with waiting"), el("span", { class: "num" }, "Started")),
-      found.map((r) => el("button", { class: "run", click: () => { location.hash = runLink(r.project, r.id); } },
-        el("span", {}, el("b", {}, r.id), el("br"), el("small", {}, r.name)),
+      el("div", { class: "head" }, el("span", {}, "Run"), el("span", {}, "State"), el("span", {}, "Project"), el("span", { class: "num" }, "Time, with waiting"), el("span", { class: "num" }, "Cost"), el("span", { class: "num" }, "Started")),
+      found.map((r) => el("button", { class: "run", click: () => { location.hash = runLink(r.project, r.id, r.kind); } },
+        el("span", {}, el("b", {}, r.kind === "trace" ? nameOf(r) : r.id), el("br"), el("small", {}, r.kind === "trace" ? `outside a workflow, ${r.id.slice(0, 8)}` : r.name)),
         el("span", { class: `st ${r.state}` }, STATES[r.state]), el("small", {}, r.project),
-        el("span", { class: "num" }, r.ended ? took(r.ended - r.started) : ""), el("small", { class: "num" }, when(r.started))))) : null,
+        el("span", { class: "num" }, r.ended ? took(r.ended - r.started) : ""), el("span", { class: "num" }, r.cost != null ? money(r.cost) : ""), el("small", { class: "num" }, when(r.started))))) : null,
     !state.loaded ? el("p", { class: "empty" }, "Loading") : found.length ? null
       : state.overview.projects.length ? el("p", { class: "empty" }, "No runs match.") : addProject(),
+    state.runs.cut ? el("p", { class: "soft" }, "Only the newest 1,000 runs of each project were searched.") : null,
     state.runs.more ? el("p", { class: "top" }, button("Show more", () => { state.limit += 50; refresh(); }, "link")) : null,
   ];
 }
@@ -350,7 +370,8 @@ function run(project, id) {
     ])) : el("p", { class: "soft" }, "None yet."),
     r.output ? el("div", {}, el("h2", { class: "top" }, "Result"), el("pre", {}, plain(r.output))) : null,
     el("details", { class: "top" }, el("summary", {}, "What happened when"),
-      el("ul", {}, r.events.map((e) => el("li", { class: e.alert ? "warn" : "" }, `${clock(e.at)}  ${plain(e.text)}`)))),
+      el("ul", {}, [...r.events.map((e) => ({ ...e, text: plain(e.text) })), ...r.logs.map(logEvent)].sort((a, b) => a.at - b.at)
+        .map((e) => el("li", { class: e.alert ? "warn" : "" }, `${clock(e.at)}  ${e.text}`)))),
   ];
 }
 
@@ -371,6 +392,7 @@ function stepRow(project, step, longest) {
       step.child ? el("a", { class: "link", href: runLink(project, step.child) }, "Open its own steps") : null,
       (step.trace || []).map(part),
       step.kind === "agent" && !(step.trace || []).length ? el("p", { class: "soft" }, "Its messages weren’t found. Add the project again with --chats and the file they are in.") : null,
+      step.calls ? el("div", {}, el("p", { class: "who" }, "Calls"), el("ul", {}, step.calls.map(callLine))) : null,
       step.output && step.kind !== "agent" ? titled("Result", step.output) : null,
       step.error ? titled("Error", step.error) : null) : null);
 }
@@ -382,6 +404,166 @@ function part(p) {
   return titled(CALLS[p.state], asCall(p.name, p.arguments) + (p.text ? `\n→ ${p.text}` : ""));
 }
 
+// ---------------------------------------------------------------- a run outside a workflow
+
+const logEvent = (log) => ({
+  at: log.at, alert: !["DEBUG", "INFO"].includes(log.level),
+  text: plain([log.text, ...Object.entries(log.attributes).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)].join(" ")),
+});
+const spanName = (s) => plain(s.tool || (s.name === "agent.run" ? s.agent || "Agent" : NAMES[s.name] || s.name));
+
+function about(s) {
+  const tokens = s.input_tokens !== null || s.output_tokens !== null ? `${count(s.input_tokens || 0)} tokens in, ${count(s.output_tokens || 0)} out` : "";
+  return plain([s.model, tokens, s.error].filter(Boolean).join(", "));
+}
+
+const callLine = (s) => el("li", { class: "call" },
+  el("span", {}, spanName(s)), el("small", { class: s.error ? "warn" : "" }, about(s)),
+  el("span", { class: "num" }, took(s.ended - s.started)), el("span", { class: "num soft" }, s.cost !== null ? money(s.cost) : ""));
+
+function trace(project, id) {
+  const t = state.trace;
+  if (!t || t.id !== id || t.project !== project) return [el("p", { class: "empty" }, $("problem").hidden ? "Loading" : "This run can’t be shown.")];
+  const { spans } = t;
+  const byId = new Map(spans.map((s) => [s.id, s]));
+  const root = spans.find((s) => !s.parent);
+  const from = Math.min(...spans.map((s) => s.started));
+  const to = Math.max(...spans.map((s) => s.ended), from + 1);
+  const inside = new Map();
+  for (const s of spans) {
+    const parent = byId.has(s.parent) ? s.parent : "";
+    inside.set(parent, [...(inside.get(parent) || []), s]);
+  }
+  const rows = [];
+  const add = (parent, depth) => { for (const s of inside.get(parent) || []) if (!rows.some(([r]) => r === s)) { rows.push([s, depth]); add(s.id, depth + 1); } };
+  add("", 0);
+  const costs = spans.filter((s) => s.cost !== null);
+  const kind = !root ? "unfinished" : root.error ? "failed" : "finished";
+  return [
+    el("div", { class: "top" },
+      el("div", {},
+        el("a", { class: "link", href: "#runs" }, "← All runs"),
+        el("h1", {}, root ? spanName(root) : "Run"),
+        el("p", { class: "soft" }, `outside a workflow, in ${project}, took ${took(to - from)}${costs.length ? `, cost ${money(costs.reduce((sum, s) => sum + s.cost, 0))}` : ""}, started ${when(from)}`)),
+      el("span", { class: `st ${kind}` }, STATES[kind])),
+    root ? null : el("p", { class: "note space" }, "This run is still busy, or its program stopped before it sent the rest."),
+    root && root.error ? el("p", { class: "note space wrap" }, plain(root.error)) : null,
+    el("h2", {}, "What it did"),
+    el("div", {}, rows.map(([s, depth]) => spanRow(s, depth, from, to, t.logs))),
+  ];
+}
+
+function spanRow(s, depth, from, to, logs) {
+  const isOpen = state.step === s.id;
+  const bar = el("i", { class: s.error ? "failed" : "" });
+  bar.style.insetInlineStart = `${((s.started - from) / (to - from)) * 100}%`;
+  bar.style.width = `${((s.ended - s.started) / (to - from)) * 100}%`;
+  const name = el("span", {}, el("b", {}, spanName(s)), el("small", {}, about(s) || " "));
+  name.style.paddingInlineStart = `${Math.min(depth, 6) * 20}px`;
+  const mine = logs.filter((log) => log.span === s.id).map(logEvent);
+  const details = Object.entries(s.attributes).filter(([, v]) => v !== "" && !(Array.isArray(v) && !v.length));
+  return el("div", { class: "step" },
+    el("button", { "aria-expanded": isOpen, click: () => { state.step = isOpen ? null : s.id; draw(); } },
+      el("span", { class: `dot ${s.error ? "failed" : "done"}` }, s.error ? "!" : "✓"), name,
+      el("span", { class: "track" }, bar),
+      el("span", { class: "num" }, took(s.ended - s.started)),
+      el("span", { class: "num soft" }, s.cost !== null ? money(s.cost) : "")),
+    isOpen ? el("div", { class: "more" },
+      s.error ? titled("Error", s.error) : null,
+      details.length ? el("dl", { class: "args" }, details.flatMap(([k, v]) => [el("dt", {}, plain(k)), el("dd", { class: "wrap" }, value(v))])) : null,
+      mine.length ? el("div", {}, el("p", { class: "who" }, "Logs"), el("ul", {}, mine.map((e) => el("li", { class: e.alert ? "warn" : "" }, `${clock(e.at)}  ${e.text}`)))) : null) : null);
+}
+
+// ---------------------------------------------------------------- the dashboards
+
+const toRuns = (more) => { Object.assign(state, { search: "", kind: "", day: "", limit: 50, ...more }); location.hash = "runs"; };
+const card = (title, note, body, wide = false) => el("section", { class: wide ? "wide" : "" }, el("h2", {}, title), el("small", {}, note), body);
+const figure = (number, label, click) => click ? el("button", { click }, el("b", {}, number), el("small", {}, label)) : el("div", {}, el("b", {}, number), el("small", {}, label));
+
+function perDay(days) {
+  const top = Math.max(...days.map((d) => d.cost || 0));
+  const text = (d) => `${shortDay(d.day)}: ${d.cost === null ? (d.calls ? "cost not known" : "nothing") : money(d.cost)}, ${count(d.calls)} model calls`;
+  const rest = top ? `The highest bar is ${money(top)}.` : "No costs in these days.";
+  const say = el("p", { class: "soft say", "aria-live": "polite" }, rest);
+  return el("div", {},
+    el("div", { class: "cols" }, days.map((d) => {
+      const bar = el("i");
+      bar.style.height = `${top ? ((d.cost || 0) / top) * 100 : 0}%`;
+      const column = el("button", { "aria-label": text(d), click: () => toRuns({ day: d.day }) }, bar);
+      for (const event of ["mouseenter", "focus"]) column.addEventListener(event, () => { say.textContent = text(d); });
+      for (const event of ["mouseleave", "blur"]) column.addEventListener(event, () => { say.textContent = rest; });
+      return column;
+    })),
+    el("div", { class: "x" }, el("span", {}, shortDay(days[0].day)), days.length > 1 ? el("span", {}, shortDay(days.at(-1).day)) : null),
+    say);
+}
+
+function bars(rows, click) {
+  const top = Math.max(...rows.map((r) => r.cost || 0));
+  if (!rows.length) return el("p", { class: "soft" }, "None in this time.");
+  return el("div", {}, rows.slice(0, 8).map((r) => {
+    const bar = el("i");
+    bar.style.width = `${top ? ((r.cost || 0) / top) * 100 : 0}%`;
+    return el(click ? "button" : "div", { class: "bar", ...(click ? { click: () => click(r) } : {}) },
+      el("span", {}, plain(r.name)), el("span", {}, r.cost ? bar : null), el("span", { class: "num" }, r.cost === null ? "not known" : money(r.cost)));
+  }), rows.length > 8 ? el("p", { class: "soft" }, `and ${rows.length - 8} more`) : null);
+}
+
+const howTo = () => el("div", { class: "empty" },
+  el("p", {}, "Costs and times come from what your programs send. Install agentcrux[otel], and give this to the model and to each agent:"),
+  el("pre", {}, `observability = get_observability_provider(
+    ObservabilityLayerConfig(provider="otel", extra={"service_name": "${state.project || "name-of-the-project"}"})
+)`),
+  el("p", {}, "Costs also need pricing in the model’s config."));
+
+function dashboards() {
+  const d = state.dash;
+  const tab = (name, text) => el("button", { "aria-pressed": state.board === name, click: () => { state.board = name; draw(); } }, text);
+  const page = [
+    el("div", { class: "top" }, el("h1", {}, "Dashboards"),
+      el("div", { class: "row" }, pickProject(),
+        pick("days", "Time", state.days, [[1, "Today"], [7, "Last 7 days"], [14, "Last 14 days"], [30, "Last 30 days"]], (v) => { state.days = Number(v); }))),
+    el("div", { class: "tabs" }, tab("overview", "Overview"), tab("cost", "Cost")),
+  ];
+  if (!d) return [...page, el("p", { class: "empty" }, "Loading")];
+  if (!d.runs && !d.calls) return [...page, el("p", { class: "empty" }, "Nothing ran in this time."), howTo()];
+  const spent = d.spent === null ? "–" : money(d.spent);
+  const missing = d.spent !== null && d.unpriced ? el("p", { class: "note space" }, `The cost of ${count(d.unpriced)} of ${count(d.calls)} model calls isn’t known, as their model’s config has no pricing. The real total is higher.`) : null;
+  const agents = d.by_agent.map((r) => ({ ...r, name: r.name || "No name" }));
+  const costs = d.calls ? null : howTo();
+  if (state.board === "cost") {
+    if (costs) return [...page, costs];
+    return [...page,
+      el("div", { class: "kpi" }, figure(spent, "Spent"),
+        figure(d.spent === null ? "–" : money(d.spent / d.days.length), "Per day"),
+        figure(count(d.calls), "Model calls"),
+        figure(count(d.input_tokens + d.output_tokens), "Tokens")),
+      missing,
+      el("div", { class: "cards" },
+        card("Spending per day", "Click a day to see its runs", perDay(d.days), true),
+        card("By agent", "Total cost", bars(agents)),
+        card("By model", "Total cost", bars(d.by_model)),
+        card("By project", "Click one to see only that project", bars(d.by_project, (r) => { state.project = r.name; refresh(); })),
+        card("Most expensive runs", "Click one to see why", bars(d.costly.map((r) => ({ ...r, name: r.kind === "trace" ? `${r.project}, ${r.id.slice(0, 8)}` : r.id })), (r) => { location.hash = runLink(r.project, r.id, r.kind); }))),
+    ];
+  }
+  const ended = d.finished + d.failed;
+  const waiting = open().filter((q) => !state.project || q.project === state.project).length;
+  return [...page,
+    el("div", { class: "kpi" },
+      figure(`${count(d.runs)}${d.cut ? "+" : ""}`, "Runs", () => toRuns({})),
+      figure(ended ? `${Math.floor((d.finished / ended) * 100)}%` : "–", "Finished without an error"),
+      figure(spent, "Spent", () => { state.board = "cost"; draw(); }),
+      figure(count(waiting), "Waiting for you", () => { state.tab = "waiting"; location.hash = "inbox"; })),
+    missing,
+    el("div", { class: "cards" },
+      costs ? el("section", { class: "wide" }, costs) : card("Spending per day", "Click a day to see its runs", perDay(d.days), true),
+      costs ? null : card("Where the money goes", "By agent", bars(agents)),
+      card("Latest failures", d.failed ? "Click one to see what went wrong" : "", d.failures.length ? el("div", {}, d.failures.map((r) => el("button", { class: "fail", click: () => { location.hash = runLink(r.project, r.id, r.kind); } },
+        el("b", {}, r.kind === "trace" ? nameOf(r) : r.id), el("small", {}, when(r.started)), el("small", { class: "why" }, plain(r.error || ""))))) : el("p", { class: "soft" }, "None in this time."))),
+  ];
+}
+
 // ---------------------------------------------------------------- the projects
 
 function projects() {
@@ -389,7 +571,7 @@ function projects() {
   return [
     el("div", { class: "top" }, el("h1", {}, "Projects")),
     list.length ? el("ul", { class: "facts" }, list.map((p) => el("li", {}, el("b", {}, p.name),
-      el("span", { class: "wrap" }, p.place, p.problem ? el("span", { class: "warn" }, `\n${plain(p.problem)}`) : null)))) : null,
+      el("span", { class: "wrap" }, p.place || "Only sends traces. To see its workflows too, add its folder under the same name.", p.problem ? el("span", { class: "warn" }, `\n${plain(p.problem)}`) : null)))) : null,
     addProject(),
     list.length ? el("p", { class: "soft" }, "To take one off this page: agentcrux-console remove NAME. Its files stay.") : null,
   ];
@@ -399,23 +581,23 @@ function projects() {
 
 function draw() {
   const [view, ...rest] = route();
-  const count = open().length;
-  $("count").textContent = count;
-  $("count").hidden = !count;
-  document.title = count ? `(${count}) agentcrux console` : "agentcrux console";
+  const waiting = open().length;
+  $("count").textContent = waiting;
+  $("count").hidden = !waiting;
+  document.title = waiting ? `(${waiting}) agentcrux console` : "agentcrux console";
   const { overview, ...others } = state;
   // Without this, a refresh would close what is open and move the cursor for no reason.
   const now = JSON.stringify([view, rest, overview, others, held && key(held.question), $("problem").hidden, Math.floor(Date.now() / 60_000)]);
   if (now === drawn) return;
   drawn = now;
   for (const link of document.querySelectorAll("nav a")) {
-    const on = link.hash === `#${view === "run" ? "runs" : view}`;
+    const on = link.hash === `#${view === "run" || view === "trace" ? "runs" : view}`;
     if (on) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
   const active = document.activeElement;
   const [id, from, to] = [active.id, active.selectionStart, active.selectionEnd];
   const opened = [...document.querySelectorAll("#view details")].map((d) => d.open);
-  $("view").replaceChildren(...{ inbox, runs, run, projects }[view](...rest).filter(Boolean));
+  $("view").replaceChildren(...{ inbox, runs, run, trace, dashboards, projects }[view](...rest).filter(Boolean));
   if (samePlace === location.hash) document.querySelectorAll("#view details").forEach((d, i) => { d.open = Boolean(opened[i]); });
   samePlace = location.hash;
   if (id && $(id) && $("view").contains($(id))) {

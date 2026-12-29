@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["agentcrux[dbos]>=0.0.14"]
+dependencies = ["agentcrux[dbos]>=0.0.14", "opentelemetry-proto>=1.46"]
 
 [project.scripts]
 agentcrux-console = "agentcrux_console.cli:main"

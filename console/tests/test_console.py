@@ -16,7 +16,7 @@ from agentcrux import ConfigError
 from agentcrux.dbos import agent_step
 from test_dbos import call, chats, paid, pay, script, start, url, wait_for_questions
 
-from agentcrux_console import Console, ConsoleServer, Project, Store
+from agentcrux_console import Console, ConsoleServer, Project, Store, Telemetry
 from agentcrux_console.cli import main
 
 
@@ -29,7 +29,7 @@ def store(tmp_path):
 def console(start, chats, store, tmp_path):
     chats.recent()
     store.add(str(tmp_path / "dbos.db"), "shop", str(tmp_path / "chats.db"))
-    console = Console(store)
+    console = Console(store, Telemetry(tmp_path / "home"))
     yield console
     console.close()
 
@@ -78,6 +78,7 @@ def test_runs_of_all_projects_or_one(console, start, store, tmp_path):
 
     def found(**options):
         result = console.runs(**options)
+        assert not result["cut"]
         return [(r["project"], r["id"]) for r in result["runs"]], result["more"]
 
     runs, more = found()

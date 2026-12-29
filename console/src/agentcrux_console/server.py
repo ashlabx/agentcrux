@@ -8,6 +8,8 @@ address it prints. So neither other users of the computer nor other websites get
 import json
 import os
 import secrets
+import sqlite3
+import zlib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
@@ -33,6 +35,11 @@ _HEADERS = {
     "Cache-Control": "no-store",
 }
 _LARGEST = 1_000_000
+_LARGEST_TRACES = 50_000_000
+_PROTOBUF = "application/x-protobuf"
+_RECEIVED = ("/v1/traces", "/v1/logs", "/v1/metrics")
+"""Metrics are taken and dropped, as the traces have the same numbers. Refusing them would
+make programs complain."""
 PORT = 4318
 """Where programs send OpenTelemetry data unless told otherwise."""
 
@@ -73,6 +80,15 @@ class _Handler(BaseHTTPRequestHandler):
                         project=query.get("project", ""),
                         search=query.get("search", ""),
                         state=query.get("state", ""),
+                        day=query.get("day", ""),
+                    )
+                )
+            elif url.path == "/api/trace":
+                self._reply(lambda console: console.trace(query["project"], query["id"]))
+            elif url.path == "/api/dashboard":
+                self._reply(
+                    lambda console: console.dashboard(
+                        int(query.get("days", "7")), project=query.get("project", "")
                     )
                 )
             elif url.path == "/api/run":
@@ -83,6 +99,9 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_error(HTTPStatus.NOT_FOUND, "there is no such page")
 
     def do_POST(self) -> None:
+        if self.path in _RECEIVED:
+            self._receive()
+            return
         if not self._allowed():
             return
         length = self.headers.get("Content-Length", "")
@@ -99,6 +118,36 @@ class _Handler(BaseHTTPRequestHandler):
             return {}
 
         self._reply(answer)
+
+    def _receive(self) -> None:
+        """OpenTelemetry data. Any program on this computer may send it, but no website: a
+        browser asks for permission to send this type of content, and doesn't get it."""
+        if not self._from_here():
+            return
+        length = self.headers.get("Content-Length", "")
+        if self.headers.get("Content-Type") != _PROTOBUF:
+            self._send_error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, f"send it as {_PROTOBUF}")
+            return
+        if not length.isdigit() or int(length) > _LARGEST_TRACES:
+            self._send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "this is too much at once")
+            return
+        body = self.rfile.read(int(length))
+        try:
+            if self.headers.get("Content-Encoding") in ("gzip", "deflate"):
+                unzip = zlib.decompressobj(wbits=47)  # tells the two apart by itself
+                body = unzip.decompress(body, _LARGEST_TRACES)
+                if unzip.unconsumed_tail:
+                    raise ValueError("this is too much at once")
+            if self.path == "/v1/traces":
+                self.server.console.telemetry.add_traces(body)
+            elif self.path == "/v1/logs":
+                self.server.console.telemetry.add_logs(body)
+        except (AgentCruxError, ValueError, zlib.error) as exc:
+            self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
+        except sqlite3.Error as exc:  # the program tries this one again
+            self._send_error(HTTPStatus.SERVICE_UNAVAILABLE, str(exc))
+        else:
+            self._send(b"", _PROTOBUF)
 
     def _from_here(self) -> bool:
         # Another website could point its own name at this computer.
@@ -134,7 +183,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send(self, body: bytes, type_: str, status: HTTPStatus = HTTPStatus.OK) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", f"{type_}; charset=utf-8")
+        self.send_header("Content-Type", type_ if type_ == _PROTOBUF else f"{type_}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         for name, value in _HEADERS.items():
             self.send_header(name, value)

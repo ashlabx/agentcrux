@@ -9,6 +9,7 @@ from agentcrux import AgentCruxError
 from .console import Console
 from .server import PORT, ConsoleServer
 from .store import Store
+from .telemetry import Telemetry
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -19,6 +20,8 @@ def main(arguments: list[str] | None = None) -> int:
     )
     parser.add_argument("--home", default="~/.agentcrux", help="where the console keeps its file")
     parser.add_argument("--port", type=int, default=PORT, help=f"default {PORT}")
+    parser.add_argument("--currency", default="$", help="of the prices in your configs")
+    parser.add_argument("--keep-days", type=int, default=30, help="for traces; default 30")
     parser.add_argument("--no-browser", action="store_true", help="only print the address")
     commands = parser.add_subparsers(dest="command", title="commands")
     add = commands.add_parser("add", help="show a project in the console")
@@ -42,15 +45,22 @@ def main(arguments: list[str] | None = None) -> int:
             for project in store.projects():
                 print(f"{project.name}\t{project.place}")
         else:
-            _serve(store, options.port, browser=not options.no_browser)
+            telemetry = Telemetry(options.home, keep_days=options.keep_days)
+            _serve(
+                store,
+                telemetry,
+                options.port,
+                currency=options.currency,
+                browser=not options.no_browser,
+            )
     except AgentCruxError as exc:
         print(f"agentcrux-console: {exc}", file=sys.stderr)
         return 2
     return 0
 
 
-def _serve(store: Store, port: int, *, browser: bool) -> None:
-    console = Console(store)
+def _serve(store: Store, telemetry: Telemetry, port: int, *, currency: str, browser: bool) -> None:
+    console = Console(store, telemetry, currency=currency)
     try:
         server = ConsoleServer(console, port)
     except OSError as exc:

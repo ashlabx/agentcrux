@@ -3,6 +3,7 @@
 import base64
 import json
 import logging
+import math
 import pickletools
 from collections.abc import Iterable
 from dataclasses import asdict
@@ -71,28 +72,59 @@ class Runs:
         config = ConversationsLayerConfig(path=str(self._chats))
         return get_conversation_provider(config).load(conversation).messages
 
-    def recent(self, limit: int = 50, *, search: str = "", state: str = "") -> dict[str, Any]:
+    def recent(
+        self,
+        limit: int = 50,
+        *,
+        search: str = "",
+        state: str = "",
+        since: float = 0,
+        until: float = math.inf,
+    ) -> dict[str, Any]:
         """The newest runs, and any older ones that wait for an answer.
 
-        `search` looks for a part of the id or name. With it, or with a state, only the
-        newest 1,000 runs are looked at.
+        `search` looks for a part of the id or name, and `since` and `until` are milliseconds.
+        With any of these, only the newest 1,000 runs are looked at.
         """
+        chosen = bool(search or state or since or until < math.inf)
         waiting = {self._root(question.workflow_id) for question in self._questions()}
-        most = _SEARCHED if search or state else limit + 1
+        most = _SEARCHED + 1 if chosen else limit + 1
         newest = self._workflows(limit=most, sort_desc=True, has_parent=False)
-        found = newest if search or state else newest[:limit]
+        found = newest[: _SEARCHED if chosen else limit]
         if older := waiting - {workflow.workflow_id for workflow in found}:
             found += self._workflows(workflow_ids=[*older], sort_desc=True)
         runs = [_summary(w, w.workflow_id in waiting) for w in found]
-        if search or state:
+        if chosen:
             words = search.lower()
             runs = [
                 run
                 for run in runs
-                if state in ("", run["state"]) and words in f"{run['id']} {run['name']}".lower()
+                if state in ("", run["state"])
+                and words in f"{run['id']} {run['name']}".lower()
+                and since <= (run["started"] or 0) < until
             ]
-            return {"runs": runs[:limit], "more": len(runs) > limit}
-        return {"runs": runs, "more": len(newest) > limit}
+            cut = len(newest) > _SEARCHED and (newest[-1].created_at or 0) >= since
+            return {"runs": runs[:limit], "more": len(runs) > limit, "cut": cut}
+        return {"runs": runs, "more": len(newest) > limit, "cut": False}
+
+    def roots(self, ids: list[str]) -> dict[str, str]:
+        """The outermost workflow around each of these. Unknown ones are left out."""
+        parents: dict[str, str | None] = {}
+        new = set(ids)
+        while new:
+            some = list(new)[:500]  # SQLite takes a limited number of values at once
+            found = self._workflows(workflow_ids=some)
+            parents.update({w.workflow_id: w.parent_workflow_id for w in found})
+            new -= set(some)
+            new |= {w.parent_workflow_id for w in found if w.parent_workflow_id} - parents.keys()
+        result = {}
+        for id in ids:
+            if id in parents:
+                root, seen = id, {id}
+                while (parent := parents.get(root)) and parent not in seen:
+                    seen.add(root := parent)
+                result[id] = root
+        return result
 
     def questions(self) -> list[dict[str, Any]]:
         """What waits for an answer, with what is known about it."""
@@ -161,6 +193,10 @@ class Runs:
             "answered": any(id in self._line(workflow_id) for workflow_id, _ in self.answered),
             "events": events,
         }
+
+    def error(self, id: str) -> str:
+        found = self.client.list_workflows(workflow_ids=[id], load_input=False)
+        return show_error(found[0].error) if found else ""
 
     def answer(self, workflow_id: str, question_id: str, reply: dict[str, Any]) -> dict[str, Any]:
         """Answer a question, and return it with the run it belongs to.
