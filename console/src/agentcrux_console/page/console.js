@@ -105,6 +105,7 @@ const state = {
   trace: null, dash: null, days: 7,  // the dashboards
   tab: "waiting", question: null, mode: "", text: "", bad: "",  // the inbox
   step: null,  // the step that is open
+  workflows: null,  // of each project
   chat: null, picked: "", sending: false,  // the chat
   place: "", typed: null, folders: null, adding: null, removing: "",  // the projects
   loaded: false,
@@ -129,6 +130,8 @@ const runLink = (project, id, kind = "workflow") => `#${kind === "trace" ? "trac
 let asked = 0;
 let looked = { at: 0, place: null };  // the folder that was read last
 let dashboard = { at: 0, query: "" };  // the last one that was read, as it takes more work
+let listed = 0;  // when the workflows were asked for
+
 async function refresh() {
   const mine = ++asked;
   const [view, project, id] = route();
@@ -138,12 +141,14 @@ async function refresh() {
     const stale = board !== dashboard.query || Date.now() - dashboard.at > 10_000;
     const { place } = state;
     const look = place !== looked.place || Date.now() - looked.at > 5000;
+    const old = !state.workflows || Date.now() - listed > 5000;
     const [overview, more] = await Promise.all([
       call("/api/overview"),
       view === "runs" ? call(`/api/runs?${query}`)
         : view === "run" || view === "trace" ? call(`/api/${view}?${new URLSearchParams({ project, id })}`)
         : view === "chat" ? call(`/api/chat?${new URLSearchParams({ id: project })}`)
         : (view === "overview" || view === "cost") && stale ? call(`/api/dashboard?${board}`)
+        : view === "projects" && old ? call("/api/workflows")
         : view === "add" && look ? call(`/api/folders?${new URLSearchParams({ path: place })}`)
           : view === "inbox" && state.tab === "answered" ? call("/api/answers") : null,
     ]);
@@ -155,6 +160,9 @@ async function refresh() {
       if (more) { state.dash = more; dashboard = { at: Date.now(), query: board }; }
     }
     else if (view === "chat") state.chat = more;
+    else if (view === "projects") {
+      if (more) { state.workflows = more; listed = Date.now(); }
+    }
     else if (view === "add") {
       if (more) { state.folders = more; looked = { at: Date.now(), place }; }
     }
@@ -362,6 +370,17 @@ const SETUP = `DBOS.launch()
 serve(handle_expense)  # from agentcrux.dbos`;
 const keyOf = (offer) => `${offer.project}/${offer.name}`;
 
+let toWrite = false;  // whether to put the cursor in the message, once it is there
+
+/** Opens an empty chat with a workflow, given as in keyOf(). */
+function newChat(picked) {
+  draft = "";
+  state.picked = picked;
+  toWrite = true;
+  location.hash = "chat";
+  draw();
+}
+
 function chat(id) {
   const now = state.chat;
   const top = (actions = []) => page("Chat", { about: "Tell an agent what you need. Each message starts a run of its workflow.", actions });
@@ -371,11 +390,11 @@ function chat(id) {
     "Let your program offer its workflow, as below, and leave it running. It then appears here by itself. Its project must be added to this console.",
     el("pre", {}, SETUP), state.overview.projects.length ? null : button("Add project", () => startAdding(), "b go"))];
   const thread = now.chat && now.chat.id === id ? now.chat : null;
-  const start = () => { draft = ""; location.hash = "chat"; draw(); $("draft")?.focus(); };
+  const start = () => newChat(thread ? `${thread.project}/${thread.workflow}` : state.picked);
   return [top([button("New chat", start, id ? "b go" : "b")]),
     el("div", { class: "panel split chat" },
       el("div", { class: "list" }, chats.length ? chats.map((c) => el("a", { href: `#chat/${c.id}`, "aria-current": c.id === id ? "true" : null },
-        el("b", { class: "cut" }, plain(c.title)), el("small", {}, `${c.workflow}, ${when(c.at)}`))) : el("p", { class: "quiet" }, "Your chats are listed here.")),
+        el("b", { class: "cut" }, plain(c.title)), el("small", {}, `${c.workflow} (${c.project}), ${when(c.at)}`))) : el("p", { class: "quiet" }, "Your chats are listed here.")),
       id && !thread ? el("p", { class: "quiet" }, "Loading") : conversation(thread, offers))];
 }
 
@@ -737,15 +756,29 @@ function projects() {
     state.bad ? el("p", { class: "note bad", role: "alert" }, plain(state.bad)) : null,
     el("div", { class: "panel projects" },
       el("div", { class: "tr th" }, el("span", {}, "Name"), el("span", {}, "Location"), el("span", {}, "Status"), el("span")),
-      list.map((p) => el("div", { class: "tr" },
+      list.map((p) => [el("div", { class: "tr" },
         el("button", { class: "link", click: () => toRuns({ project: p.name }) }, plain(p.name)),
         el("span", { class: p.place ? "mono wrap" : "soft" }, p.place ? plain(p.place) : "To see its workflows too, add its folder under the same name.",
           p.problem ? el("small", { class: "warn" }, plain(p.problem)) : null),
         p.problem ? badge("failed", "Unreadable") : p.place ? badge("ok", "Connected") : badge("", "Traces only"),
         !p.place ? el("span") : state.removing === p.name
           ? el("span", { class: "row" }, el("small", {}, "Files are kept."), button("Remove", () => remove(p.name), "b no"), button("Cancel", () => { state.removing = ""; draw(); }))
-          : el("span", { class: "row" }, button("Remove", () => { Object.assign(state, { removing: p.name, bad: "" }); draw(); }))))),
+          : el("span", { class: "row" }, button("Remove", () => { Object.assign(state, { removing: p.name, bad: "" }); draw(); }))), workflowsOf(p)])),
   ];
+}
+
+/** The workflows of a project, each with a way to chat with it. */
+function workflowsOf(project) {
+  const all = state.workflows?.[project.name];
+  if (!all || project.problem) return null;
+  if (!all.length) return el("p", { class: "flows soft" }, "No workflows yet. They appear once the program offers one or has run one.");
+  return el("div", { class: "flows" },
+    el("ul", {}, all.map((w) => el("li", {}, icon("list"),
+      el("span", { class: "grow" }, el("b", { class: "wrap" }, plain(w.name)), w.about ? el("span", { class: "soft wrap" }, plain(w.about)) : null,
+        el("small", {}, w.last ? `Last run ${when(w.last)}` : "Not run yet")),
+      w.offered ? Object.assign(button("Chat", () => newChat(keyOf({ project: project.name, name: w.name })), "b go"), { ariaLabel: `Chat with ${w.name}` })
+        : el("small", { class: "off" }, "Chat is off")))),
+    all.some((w) => !w.offered) ? el("small", {}, "To turn chat on, pass the workflow to serve() in its program, along with the others. It must take the message as its first argument.") : null);
 }
 
 // ---------------------------------------------------------------- adding a project
@@ -834,6 +867,7 @@ function draw() {
     $(id).focus();
     try { $(id).setSelectionRange(from, to); } catch { /* a select has none */ }
   }
+  if (view === "chat" && toWrite && $("draft")) { $("draft").focus(); toWrite = false; }
   if (view === "chat" && atEnd && state.chat) { scrollTo(0, document.documentElement.scrollHeight); toEnd = false; }
 }
 

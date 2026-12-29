@@ -104,6 +104,31 @@ def test_while_the_program_is_not_running(console, start, url, monkeypatch):
     assert last(console, id, "finished")["reply"] == "Hello again"
 
 
+def test_the_workflows_of_a_project(console, start):
+    @DBOS.workflow(name="trip")
+    def trip(text):
+        """Plans a trip."""
+        return text
+
+    @DBOS.workflow(name="refund")
+    def refund(text):
+        return text
+
+    @DBOS.workflow(name="nightly")
+    def nightly():
+        return DBOS.start_workflow(refund, "a child, not started by itself").get_result()
+
+    assert console.workflows() == {"shop": []}
+    offer(trip, refund)
+    DBOS.start_workflow(nightly).get_result()
+    found = console.workflows()["shop"]
+    assert [(w["name"], w["about"], w["offered"], bool(w["last"])) for w in found] == [
+        ("trip", "Plans a trip.", True, False),
+        ("refund", "", True, False),
+        ("nightly", "", False, True),
+    ]
+
+
 def test_what_is_refused(server, start):
     @DBOS.workflow(name="open")
     def open_(text):

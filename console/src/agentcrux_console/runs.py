@@ -205,6 +205,17 @@ class Runs:
         )
         return found[0].output if found else []
 
+    def workflows(self) -> list[dict[str, Any]]:
+        """Every workflow that is on offer or ran lately, those on offer first."""
+        last: dict[str, Any] = {}
+        for w in self._workflows(limit=_SEARCHED, sort_desc=True, has_parent=False):
+            if w.name != OFFER:
+                last.setdefault(w.name, w.created_at)
+        offered = [{**offer, "offered": True} for offer in self.offers()]
+        names = {offer["name"] for offer in offered}
+        others = [{"name": n, "about": "", "offered": False} for n in sorted({*last} - names)]
+        return [{**one, "last": last.get(one["name"])} for one in offered + others]
+
     def start(self, name: str, id: str, text: str, history: list[Message] | None) -> None:
         """Put a workflow in the queue. It runs once its program does."""
         more = {} if history is None else {"history": history}

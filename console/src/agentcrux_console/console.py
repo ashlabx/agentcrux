@@ -176,6 +176,11 @@ class Console:
     def answers(self) -> dict[str, Any]:
         return {"answers": self.store.answers()}
 
+    def workflows(self) -> dict[str, list[dict[str, Any]]]:
+        """The workflows of each project that can be read."""
+        found = {p.name: self._try(p, Runs.workflows)[0] for p in self.store.projects()}
+        return {name: workflows for name, workflows in found.items() if workflows is not None}
+
     def chat(self, id: str = "") -> dict[str, Any]:
         """The workflows to chat with, all chats, and one of them with its messages."""
         offers = []

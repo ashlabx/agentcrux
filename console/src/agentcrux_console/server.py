@@ -122,6 +122,8 @@ class _Handler(BaseHTTPRequestHandler):
                 )
             elif url.path == "/api/run":
                 self._reply(lambda console: console.run(query["project"], query["id"]))
+            elif url.path == "/api/workflows":
+                self._reply(lambda console: console.workflows())
             elif url.path == "/api/chat":
                 self._reply(lambda console: console.chat(query.get("id", "")))
             elif url.path == "/api/folders":

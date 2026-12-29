@@ -226,6 +226,7 @@ def test_others_can_neither_read_nor_answer(server, start, chats, pay, paid, hea
         ("GET", "/api/answers", None),
         ("GET", "/api/folders", None),
         ("GET", "/api/chat", None),
+        ("GET", "/api/workflows", None),
         ("POST", "/api/say", "{}"),
         ("POST", "/api/cancel", "{}"),
         ("POST", "/api/add", "{}"),

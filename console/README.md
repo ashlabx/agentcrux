@@ -65,6 +65,7 @@ observability.shutdown()  # at the end of the program, to send the rest
 - **Approvals:** every question, from all projects, with what the run found so far. After you answer,
   you have five seconds to undo it.
 - **History**, on the same page: the decisions you made here. The console can't tell who gave them.
+- **Projects:** the workflows of each project, with a button to chat with them.
 - **Chat:** write what you need, and a workflow runs with it. Approve in the chat, and read the
   reply. Programs decide which workflows can be started, see [below](#chat-with-a-workflow).
 - **Runs:** search them, and open one to see its steps, the agents' messages and tool calls, and
@@ -91,6 +92,7 @@ DBOS.launch()
 serve(handle_expense)
 ```
 
+- **For several workflows,** use `serve(one, two)`. Choose one under **Projects** or in a new chat.
 - **Each message starts a run** with the message as its first argument. What it returns is the reply.
 - **`history`** has the earlier messages of the chat. Leave it out if each message stands alone.
 - **If the program isn't running,** the message waits until it is. You can take it back until then.
