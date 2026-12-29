@@ -102,7 +102,7 @@ messages as `history`, if it has such a parameter.
 - **`run.cost`** leaves out what was spent before a crash.
 - **Not yet:** `async` workflows, and streaming.
 
-Examples: [`refund_workflow.py`](../examples/refund_workflow.py), which you can crash yourself, and
-[`team_workflow.py`](../examples/team_workflow.py), in which six agents work on one complaint.
+Example: [`refund_workflow.py`](../examples/refund_workflow.py), which you can crash yourself. It
+works offline. [Programs from a config](apps.md) has more.
 
 [All pages](README.md)

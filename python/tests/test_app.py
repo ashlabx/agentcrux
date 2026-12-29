@@ -233,72 +233,137 @@ def test_a_step_that_needs_approval(folder, decision, result):
     assert len(sent) == result.startswith("sent")
 
 
-def test_an_incident_with_two_crashes(tmp_path):
-    """The first fix is the wrong one, and the program is killed twice on the way."""
-    folder = tmp_path / "incident"
-    unwanted = shutil.ignore_patterns("*.db*", "shop.json", "__pycache__")
-    shutil.copytree(HERE.parent / "examples" / "incident", folder, ignore=unwanted)
-    with (folder / "agentcrux.toml").open("a") as file:
-        file.write(QUIET)
-    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1"}
-    # So that a relative PYTHONPATH still works in another folder.
-    env["PYTHONPATH"] = os.pathsep.join(str(Path(p).absolute()) for p in sys.path if p)
-    env.pop("AGENTCRUX_MODEL", None)
-    programs = []
+class Program:
+    """An example in a program of its own, with a scripted model."""
 
-    def start():
-        program = subprocess.Popen(
-            [sys.executable, str(HERE / "incident_app.py"), str(folder)],
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        programs.append(program)
-        assert program.stdout.readline().startswith("Ready to run handle_incident")
+    def __init__(self, name, tmp_path):
+        self.folder = tmp_path / name
+        unwanted = shutil.ignore_patterns("*.db*", "shop.json", "__pycache__")
+        shutil.copytree(HERE.parent / "examples" / name, self.folder, ignore=unwanted)
+        with (self.folder / "agentcrux.toml").open("a") as file:
+            file.write(QUIET)
+        self.output = tmp_path / "output.txt"
+        self.client = self.process = None
+        self.asked = {}
 
-    def crash():
-        programs[-1].kill()
-        programs[-1].wait()
+    def start(self, **env):
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1", **env}
+        # So that a relative PYTHONPATH still works in another folder.
+        env["PYTHONPATH"] = os.pathsep.join(str(Path(p).absolute()) for p in sys.path if p)
+        env.pop("AGENTCRUX_MODEL", None)
+        ready = self.said().count("Ready to run")
+        with self.output.open("a") as output:
+            command = [sys.executable, str(HERE / "scripted_app.py"), str(self.folder)]
+            self.process = subprocess.Popen(
+                command, env=env, stdout=output, stderr=subprocess.STDOUT
+            )
+        self.until(lambda: self.said().count("Ready to run") > ready)
+        if self.client is None:
+            url = f"sqlite:///{(self.folder / 'workflows.db').as_posix()}"
+            self.client = DBOSClient(system_database_url=url)
 
-    client = None
-    try:
-        start()
-        url = f"sqlite:///{(folder / 'workflows.db').as_posix()}"
-        client = DBOSClient(system_database_url=url)
-        options = {"queue_name": OFFER, "workflow_name": "handle_incident"}
-        run = client.enqueue(options, "Customers can't pay")
-        end = time.monotonic() + 60
-        while not client.list_workflows(name="support_analyst"):
-            assert time.monotonic() < end
-            time.sleep(0.02)
-        crash()  # while the investigators work
-        start()
-        asked = {}
-        while run.get_status().status in ("ENQUEUED", "PENDING"):
-            assert time.monotonic() < end, asked
-            for question in open_questions(client=client):
-                if question.id not in asked:
-                    if len(asked) == 1:
-                        crash()  # while it waits for a person
-                        start()
-                    asked[question.id] = question.call.name
-                    answer(question, True, client=client)
+    def said(self):
+        return self.output.read_text() if self.output.exists() else ""
+
+    def until(self, check, seconds=60):
+        end = time.monotonic() + seconds
+        while not (found := check()):
+            assert time.monotonic() < end, self.said()
             time.sleep(0.05)
-        assert run.get_result().startswith("Solved. The cause: payments has only 5")
-        assert [*asked.values()] == ["roll_back", "change_setting", "publish"]
-        shop = json.loads((folder / "shop.json").read_text("utf-8"))
-        assert shop["payments.db_connections"] == 50
-        assert shop["status_page"] == ["Paying failed. Nobody was charged. Please order again."]
-        if sys.platform != "win32":
-            programs[-1].send_signal(signal.SIGINT)
-            assert programs[-1].wait(20) == 0
-    finally:
-        if client:
-            client.destroy()
-        for program in programs:
-            program.kill()
-            program.communicate()
+        return found
+
+    def crash(self):
+        self.process.kill()
+        self.process.wait()
+
+    def send(self, workflow, text):
+        return self.client.enqueue({"queue_name": OFFER, "workflow_name": workflow}, text)
+
+    def question(self):
+        """The next one that wasn't answered yet."""
+
+        def new():
+            return next(
+                (q for q in open_questions(client=self.client) if q.id not in self.asked), None
+            )
+
+        question = self.until(new)
+        self.asked[question.id] = question.call.name
+        return question
+
+    def answer(self, decision):
+        question = self.question()
+        answer(question, decision, client=self.client)
+        return question.call.name
+
+    def stop(self):
+        if self.client:
+            self.client.destroy()
+        if self.process:
+            self.crash()
+
+
+@pytest.fixture
+def program(tmp_path):
+    started = []
+
+    def make(name):
+        started.append(Program(name, tmp_path))
+        return started[-1]
+
+    yield make
+    for one in started:
+        one.stop()
+
+
+def test_an_incident_with_two_crashes(program):
+    """The first fix is the wrong one, and the program is killed twice on the way."""
+    app = program("incident")
+    app.start()
+    run = app.send("handle_incident", "Customers can't pay")
+    app.until(lambda: app.client.list_workflows(name="support_analyst"))
+    app.crash()  # while the investigators work
+    app.start()
+    assert app.answer(True) == "roll_back"
+    app.until(lambda: open_questions(client=app.client))
+    app.crash()  # while it waits for a person
+    app.start()
+    assert app.answer(True) == "change_setting"
+    assert app.answer(True) == "publish"
+    assert run.get_result().startswith("Solved. The cause: payments has only 5")
+    shop = json.loads((app.folder / "shop.json").read_text("utf-8"))
+    assert shop["payments.db_connections"] == 50
+    assert shop["status_page"] == ["Paying failed. Nobody was charged. Please order again."]
+    if sys.platform != "win32":
+        app.process.send_signal(signal.SIGINT)
+        assert app.process.wait(20) == 0
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_a_complaint(program, approved):
+    app = program("complaint")
+    app.start()
+    run = app.send("handle_complaint", "Order 42 arrived broken. A new one by Friday?")
+    app.until(lambda: open_questions(client=app.client))
+    app.crash()
+    app.start()
+    assert app.answer(approved) == "refund"
+    assert run.get_result() == "We're sorry. There is no new one by Friday."
+    assert app.said().count("Refunding 39.9 for order 42") == approved
+    assert app.said().count("Email:") == 1
+
+
+def test_a_refund_that_crashes_is_not_paid_twice(program):
+    app = program("refund")
+    app.start(CRASH="1")
+    run = app.send("handle_return", "42")
+    assert app.process.wait(60) == 1
+    app.start()
+    question = app.question()
+    assert (question.call.name, question.call.interrupted) == ("refund", True)
+    answer(question, Respond("It went through"), client=app.client)
+    assert run.get_result() == "I refunded 19.90 for order 42."
+    assert app.said().count("Refunding 19.9") == 1
 
 
 def test_the_extra_is_named(monkeypatch, capsys, tmp_path):

@@ -153,6 +153,35 @@ def test_an_interrupted_step(interrupted, runs, send, reply, state, shown):
     assert shown in (node["output"], node["error"])
 
 
+@pytest.mark.parametrize(
+    ("reply", "state", "shown", "event"),
+    [
+        ({"type": "approve"}, "done", "sent 5", "Approved"),
+        ({"type": "edit", "arguments": {"amount": 6}}, "done", "sent 6", "Approved with changes"),
+        ({"type": "respond", "text": "by hand"}, "done", "by hand", "Answered: by hand"),
+        ({"type": "decline"}, "failed", "Declined", "Declined"),
+    ],
+)
+def test_a_step_that_needs_approval(start, runs, reply, state, shown, event):
+    @run_once(needs_approval=True)
+    def publish(amount):
+        return f"sent {amount}"
+
+    handle = start(lambda: publish(5))
+    wait_for_questions()
+    run = runs.get("w")
+    assert nodes(run) == [[("publish", "once", "waiting")]]
+    runs.answer("w", run["questions"][0]["id"], reply)
+    while handle.get_status().status == "PENDING":
+        time.sleep(0.05)
+    run = runs.get("w")
+    assert nodes(run) == [[("publish", "once", state)]]
+    node = run["columns"][0][0]
+    assert shown in (node["output"], node["error"])
+    texts = [event["text"] for event in run["events"]]
+    assert texts[1:3] == ["publish needs approval", f"publish: {event}"]
+
+
 def test_failures(start, runs, chats):
     class Broken(MockLLMProvider):
         def call(self, request):

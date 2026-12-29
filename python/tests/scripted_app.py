@@ -1,6 +1,6 @@
-"""Runs examples/incident with a scripted model. test_app.py starts this, and kills it.
+"""Runs the examples that have a config with a scripted model. test_app.py starts and kills it.
 
-The lead first blames the release, which is wrong, so the workflow has to try again.
+In the incident the lead first blames the release, which is wrong, so it has to try again.
 """
 
 import signal
@@ -58,6 +58,22 @@ def script(system, task):
     if "check a public status" in system:
         good = "Nobody was charged" in task
         return [{"good": good, "comment": "" if good else "Please say that nobody was charged"}]
+    if "Look up the payment" in system:
+        steps = [call("find_payment", order=42), call("refund", order=42, amount=19.9)]
+        return [*steps, "I refunded 19.90 for order 42."]
+    if "Look up the order" in system:
+        return [call("find_order", order=42), "One lamp, delivered yesterday."]
+    if "Find the shop's rule" in system:
+        return [call("read_policy", topic="broken items"), "Broken items are refunded."]
+    if "earlier claims" in system:
+        return [call("find_claims", order=42), "No earlier claims."]
+    if "Decide about the complaint" in system:
+        return [call("refund", order=42, amount=39.9), "Settled as the refund tool reported."]
+    if "Write a short, friendly reply" in system:
+        return ["We're sorry. " + ("There is no new one by Friday." if "Say more" in task else "")]
+    if "Check a reply to a customer" in system:
+        good = "by Friday." in task.partition("Reply:")[2]
+        return [{"good": good, "comment": "Say more about Friday."}]
     raise AssertionError(f"no script for: {system}")
 
 

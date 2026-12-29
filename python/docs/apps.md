@@ -76,8 +76,13 @@ def handle_incident(report):
 | Do something that mustn't happen twice | `@run_once` |
 | Ask a person first | `@run_once(needs_approval=True)` |
 
-[The incident example](../examples/incident) has ten agents that find out why a shop is down and
-repair it. It tries another fix if the first one doesn't help.
+Examples:
+
+- [refund](../examples/refund): one agent between other steps. You can crash it yourself
+- [complaint](../examples/complaint): six agents, one refund to approve, and a reply that is
+  reviewed until it is good
+- [incident](../examples/incident): ten agents find out why a shop is down, and try fixes until it
+  works again
 
 ## The config
 

@@ -225,7 +225,10 @@ def _run_once(function: Callable[P, R], needs_approval: bool) -> Callable[P, R]:
     @functools.wraps(function)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         if needs_approval:
-            asked = DBOS.run_step({"name": f"{name}.approval"}, ask, args, kwargs, False)
+            asked = DBOS.run_step(
+                {"name": f"{name}.approval"},
+                lambda: {MARK: "approval", **ask(args, kwargs, False)},
+            )
             (decision,) = _ask([asked["question"]]).values()
             if isinstance(decision, Respond):
                 return decision.text

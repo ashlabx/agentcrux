@@ -453,43 +453,6 @@ def test_the_example(tmp_path):
     assert after.stdout.splitlines()[-1] == "Done: I refunded 19.90 for order 42."
 
 
-@pytest.mark.parametrize("approved", [True, False])
-def test_the_example_with_a_team(tmp_path, approved):
-    example = APP.parent.parent / "examples" / "team_workflow.py"
-    command = [sys.executable, str(example)]
-    pipe = subprocess.PIPE
-    options = {"cwd": tmp_path, "stdin": pipe, "stdout": pipe, "stderr": subprocess.STDOUT}
-    file = tmp_path / "workflows.db"
-
-    def wait_until_asked(client):
-        end = time.monotonic() + 60
-        while time.monotonic() < end:
-            with contextlib.suppress(Exception):  # the program is still making its tables
-                if found := open_questions(client=client):
-                    return found
-            time.sleep(0.1)
-        raise AssertionError("the example asked nothing")
-
-    first = subprocess.Popen(command, text=True, **options)
-    try:
-        while not file.exists():
-            time.sleep(0.05)
-        client = DBOSClient(system_database_url=f"sqlite:///{file}")
-        wait_until_asked(client)
-        client.destroy()
-    finally:
-        first.kill()  # while it waits: the next one goes on from here
-        first.communicate()
-    second = subprocess.Popen(command, text=True, **options)
-    try:
-        said = second.communicate("y\n" if approved else "n\n", timeout=60)[0]
-    finally:
-        second.kill()
-    assert second.returncode == 0, said
-    assert said.count("Refunding 39.9 for order 42") == approved
-    assert said.count("Email:") == 1 and "Friday" in said
-
-
 def test_spans_say_which_workflow_they_belong_to(start, chats, pay):
     exporter = InMemorySpanExporter()
     tracer_provider = TracerProvider()

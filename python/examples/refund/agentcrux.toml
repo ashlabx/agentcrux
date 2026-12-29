@@ -1,0 +1,14 @@
+# Takes a return, and refunds it only once, even if the program crashes. See workflow.py.
+#
+#   pip install "agentcrux[anthropic,dbos,otel]"
+#   agentcrux run examples/refund
+#
+# To see it survive a crash, start it with CRASH=1 the first time. It then stops halfway through
+# the refund. Start it again without, and the console asks you what happened.
+
+name = "refund"
+model = "anthropic:claude-opus-5-6"
+
+[agents.refund_agent]
+instructions = "Look up the payment for the order, and refund it. Then say in one sentence what you did."
+tools = ["find_payment", "refund"]

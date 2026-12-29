@@ -31,6 +31,8 @@ _ENDED = {
     "MAX_RECOVERY_ATTEMPTS_EXCEEDED": "failed",
     "CANCELLED": "cancelled",
 }
+_GOES_ON = {"approve", "edit", "run_again"}
+"""The answers after which a run_once() step runs."""
 _ANSWERS = {
     "approve": set(),
     "decline": set(),
@@ -362,6 +364,13 @@ class _Steps:
         }
 
     def _begin(self, step: Any) -> None:
+        if step["output"][MARK] == "approval":  # of the run_once() step that follows
+            call = step["output"]["question"]["call"]
+            node = {**_node(step, "once"), "name": call["name"], "state": "waiting", "output": ""}
+            self._asks(step, [call])
+            self.current = node
+            self.columns.append([node])
+            return
         name = step["function_name"].removesuffix(".start")
         if self.current and self.current["name"] == name and self.current["kind"] == "once":
             self.current["state"] = "unfinished"  # it runs again
@@ -390,15 +399,16 @@ class _Steps:
         asked = output.get("questions") or ([output["question"]] if "question" in output else [])
         if asked:
             node["state"] = "waiting"
-            self.unanswered = [question["call"] for question in asked]
-            for call in self.unanswered:
-                why = "may have run already" if call["interrupted"] else "needs approval"
-                self.events.append(
-                    _event(step["completed_at_epoch_ms"], f"{call['name']} {why}", True)
-                )
+            self._asks(step, [question["call"] for question in asked])
             return
         node.update(state="done", output=show(output.get("text", output.get("result"))))
         self.current = None
+
+    def _asks(self, step: Any, calls: list[dict[str, Any]]) -> None:
+        self.unanswered = calls
+        for call in calls:
+            why = "may have run already" if call["interrupted"] else "needs approval"
+            self.events.append(_event(step["completed_at_epoch_ms"], f"{call['name']} {why}", True))
 
     def _answer(self, step: Any) -> None:
         call, reply = self.unanswered.pop(0), step["output"] or {}
@@ -414,7 +424,7 @@ class _Steps:
         node = self.current
         if node and not self.unanswered:
             node["state"] = "unfinished"
-            if node["kind"] == "once" and reply.get("type") != "run_again":
+            if node["kind"] == "once" and reply.get("type") not in _GOES_ON:
                 if reply.get("type") == "respond":
                     node.update(state="done", output=show(reply["text"]))
                 else:
