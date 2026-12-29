@@ -48,7 +48,7 @@ from pydantic import BaseModel
 from pydantic_core import to_json
 
 from .._hooks import asettle, settle
-from .._telemetry import agent_name, agent_tag, in_own_context, workflow_tag
+from .._telemetry import agent_name, agent_tag, in_own_context
 from ..config import ContextLayerConfig
 from ..context import ContextProvider, Trimmed, get_context_provider
 from ..errors import (
@@ -654,9 +654,7 @@ class Runner:
 
     def span(self, step: _Step) -> Any:
         return in_own_context(
-            self.observability.start_span(
-                "tool.call", tool=step.call.name, **agent_tag(), **workflow_tag()
-            )
+            self.observability.start_span("tool.call", tool=step.call.name, **agent_tag())
         )
 
     def record(self, step: _Step, result: ToolResult | None, start: float, span: Span) -> None:
@@ -782,9 +780,7 @@ class Runner:
             raise error
 
     def agent_span(self) -> Any:
-        return self.observability.start_span(
-            "agent.run", tool_count=len(self.tools), **agent_tag(), **workflow_tag()
-        )
+        return self.observability.start_span("agent.run", tool_count=len(self.tools), **agent_tag())
 
     def events(
         self, messages: str | Sequence[Message], tools: Tools, *, streaming: bool
@@ -815,7 +811,7 @@ class Runner:
                     self.run_hooks(context, self.store_pause())
                     yield ToolEvent("done", run=self.outcome(span))
                     return
-                ready = context.run(self.ready, steps)
+                ready = self.ready(steps)
                 for step in ready:
                     yield ToolEvent("tool_start", call=step.call)
                 for step in steps:

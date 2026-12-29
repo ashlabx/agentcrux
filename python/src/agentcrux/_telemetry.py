@@ -30,16 +30,6 @@ def agent_tag() -> dict[str, str]:
     return {"agent": name} if name else {}
 
 
-workflow_step: ContextVar[tuple[str, str] | None] = ContextVar("workflow_step", default=None)
-"""The id of the workflow that is running an agent, and the name of the step."""
-
-
-def workflow_tag() -> dict[str, str]:
-    """Says which workflow did something. Only for spans, as each id would be a new metric."""
-    step = workflow_step.get()
-    return {"workflow": step[0], "step": step[1]} if step else {}
-
-
 def level_value(level: str) -> int:
     """The numeric value of a level name; unknown names count as INFO."""
     return LEVELS.get(level.upper(), LEVELS["INFO"])
