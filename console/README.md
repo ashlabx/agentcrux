@@ -20,7 +20,7 @@ agentcrux-console
 ```
 
 That opens the page. Its address stays the same, so you can bookmark it. Under **Projects**, choose
-**Add a project**, and open the folder of your program. Folders with workflows are marked. Start a
+**Add project**, and open the folder of your program. Folders with workflows are marked. Start a
 new program once, so that it has some.
 
 The same from the command line, which also takes the file or URL that DBOS uses:
@@ -62,13 +62,14 @@ observability.shutdown()  # at the end of the program, to send the rest
 
 ## What it shows
 
-- **Inbox:** every question, from all projects, with what the run found so far. After you answer,
+- **Approvals:** every question, from all projects, with what the run found so far. After you answer,
   you have five seconds to undo it.
-- **Answered:** the answers you gave here. The console can't tell who gave them.
+- **History**, on the same page: the decisions you made here. The console can't tell who gave them.
 - **Runs:** search them, and open one to see its steps, the agents' messages and tool calls, and
   what each cost.
-- **Dashboards:** Overview and Cost. Click a day, a failure or an expensive run to see what is
-  behind it.
+- **Overview and Cost:** success rate, failures, and spend by agent, model, project and run. Click a
+  day, a failure or an expensive run to see what is behind it.
+- **Theme:** light, dark, or the same as your computer.
 
 ## Good to know
 
