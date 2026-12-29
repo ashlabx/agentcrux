@@ -65,11 +65,36 @@ observability.shutdown()  # at the end of the program, to send the rest
 - **Approvals:** every question, from all projects, with what the run found so far. After you answer,
   you have five seconds to undo it.
 - **History**, on the same page: the decisions you made here. The console can't tell who gave them.
+- **Chat:** write what you need, and a workflow runs with it. Approve in the chat, and read the
+  reply. Programs decide which workflows can be started, see [below](#chat-with-a-workflow).
 - **Runs:** search them, and open one to see its steps, the agents' messages and tool calls, and
   what each cost.
 - **Overview and Cost:** success rate, failures, and spend by agent, model, project and run. Click a
   day, a failure or an expensive run to see what is behind it.
 - **Theme:** light, dark, or the same as your computer.
+
+## Chat with a workflow
+
+Let the program offer it, and leave the program running:
+
+```python
+from agentcrux.dbos import agent_step, serve
+
+
+@DBOS.workflow()
+def handle_expense(expense, history=()):
+    """Send an expense, such as: Taxi from the airport, 48 dollars."""
+    return agent_step(llm, [*history, Message.user(expense)], tools, chats=chats).text
+
+
+DBOS.launch()
+serve(handle_expense)
+```
+
+- **Each message starts a run** with the message as its first argument. What it returns is the reply.
+- **`history`** has the earlier messages of the chat. Leave it out if each message stands alone.
+- **If the program isn't running,** the message waits until it is. You can take it back until then.
+- **In a program that runs anyway,** such as a web server, call `offer()` instead of `serve()`.
 
 ## Good to know
 
@@ -86,5 +111,6 @@ observability.shutdown()  # at the end of the program, to send the rest
 - **Traces are deleted after 30 days**, or after `--keep-days`. Workflows stay in their own project.
 - **Costs of workflows** include what was spent before a crash, if their traces were sent. Without
   traces it's left out.
+- **Messages of chats** are kept in `~/.agentcrux`, until you delete `console.db`.
 - **Any program on this computer can send traces**, so don't take them as proof of anything.
 - Its own files are in `~/.agentcrux`, or in the folder you name with `--home`.

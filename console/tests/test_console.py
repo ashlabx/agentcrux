@@ -225,6 +225,9 @@ def test_others_can_neither_read_nor_answer(server, start, chats, pay, paid, hea
         ("GET", "/api/runs", None),
         ("GET", "/api/answers", None),
         ("GET", "/api/folders", None),
+        ("GET", "/api/chat", None),
+        ("POST", "/api/say", "{}"),
+        ("POST", "/api/cancel", "{}"),
         ("POST", "/api/add", "{}"),
         ("POST", "/api/remove", '{"name": "shop"}'),
         ("GET", "/api/run?project=shop&id=w", None),
@@ -316,7 +319,7 @@ def test_it_only_looks_into_private_folders_when_asked(tmp_path, monkeypatch):
     for name in ("Downloads", "work"):
         (tmp_path / name).mkdir()
         with closing(sqlite3.connect(tmp_path / name / "w.db")) as db:
-            db.execute("CREATE TABLE workflow_status (id TEXT)")
+            db.execute("CREATE TABLE workflow_status (name TEXT)")
     assert [len(f["found"]) for f in folders.look("~")["folders"]] == [0, 1]
     assert len(folders.look("~/Downloads")["found"]) == 1
 

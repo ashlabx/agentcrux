@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from agentcrux import ConfigError
+from agentcrux.dbos import OFFER
 
 _ENDINGS = (".db", ".sqlite", ".sqlite3")
 _MOST = 2000
@@ -27,7 +28,9 @@ def runs_in(file: Path) -> int | None:
             if start.read(15) != b"SQLite format 3":
                 return None
         with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=1)) as db:
-            row = db.execute("SELECT count(*) FROM workflow_status").fetchone()
+            row = db.execute(
+                "SELECT count(*) FROM workflow_status WHERE name <> ?", (OFFER,)
+            ).fetchone()
     except (OSError, sqlite3.Error):
         return None
     return int(row[0])

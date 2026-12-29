@@ -105,6 +105,7 @@ const state = {
   trace: null, dash: null, days: 7,  // the dashboards
   tab: "waiting", question: null, mode: "", text: "", bad: "",  // the inbox
   step: null,  // the step that is open
+  chat: null, picked: "", sending: false,  // the chat
   place: "", typed: null, folders: null, adding: null, removing: "",  // the projects
   loaded: false,
 };
@@ -114,12 +115,13 @@ let drawn = "";
 const key = (q) => `${q.project}/${q.workflow_id}/${q.id}`;
 const open = () => state.overview.questions.filter((q) => !(held && key(held.question) === key(q)));
 
-/** ["inbox"], ["runs"], ["run" or "trace", project, id], ["overview"], ["cost"], ["projects"] or ["add"] */
+/** ["inbox"], ["runs"], ["chat", id], ["run" or "trace", project, id], ["overview"], ["cost"], ["projects"] or ["add"] */
 function route() {
   const parts = location.hash.slice(1).split("/").map((part) => {
     try { return decodeURIComponent(part); } catch { return ""; }
   });
   if (["run", "trace"].includes(parts[0]) && parts.length === 3) return parts;
+  if (parts[0] === "chat") return ["chat", parts[1] || ""];
   return ["runs", "overview", "cost", "projects", "add"].includes(parts[0]) ? [parts[0]] : ["inbox"];
 }
 const runLink = (project, id, kind = "workflow") => `#${kind === "trace" ? "trace" : "run"}/${encodeURIComponent(project)}/${encodeURIComponent(id)}`;
@@ -140,6 +142,7 @@ async function refresh() {
       call("/api/overview"),
       view === "runs" ? call(`/api/runs?${query}`)
         : view === "run" || view === "trace" ? call(`/api/${view}?${new URLSearchParams({ project, id })}`)
+        : view === "chat" ? call(`/api/chat?${new URLSearchParams({ id: project })}`)
         : (view === "overview" || view === "cost") && stale ? call(`/api/dashboard?${board}`)
         : view === "add" && look ? call(`/api/folders?${new URLSearchParams({ path: place })}`)
           : view === "inbox" && state.tab === "answered" ? call("/api/answers") : null,
@@ -151,6 +154,7 @@ async function refresh() {
     else if (view === "overview" || view === "cost") {
       if (more) { state.dash = more; dashboard = { at: Date.now(), query: board }; }
     }
+    else if (view === "chat") state.chat = more;
     else if (view === "add") {
       if (more) { state.folders = more; looked = { at: Date.now(), place }; }
     }
@@ -226,7 +230,7 @@ const ICONS = {
   check: "M4 10.5l4 4 8-9", alert: "M10 4v8M10 15.5v.5", clock: "M10 5v5.5l3 2", dots: "M5 10h.5M10 10h.5M15 10h.5",
   next: "M7.5 4.5l6 5.5-6 5.5", folder: "M2.5 5.5v10h15v-8.5H10L8 4.5H2.5z",
   shield: "M10 2.5l6 2.2v4.6c0 3.7-2.5 6.6-6 8.2-3.5-1.6-6-4.5-6-8.2V4.7zM7.3 9.8l2 2 3.6-3.8",
-  list: "M3 5h9M6 10h11M4 15h8", chart: "M3 17h14M5.5 17v-5M10 17V4M14.5 17V8.5",
+  list: "M3 5h9M6 10h11M4 15h8", chat: "M3 4h14v10H9l-4 3v-3H3zM7 9h6", chart: "M3 17h14M5.5 17v-5M10 17V4M14.5 17V8.5",
 };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -296,7 +300,7 @@ function questions(list) {
     question(chosen));
 }
 
-function question(q) {
+function question(q, inChat = false) {
   const { name, arguments: values, interrupted } = q.call;
   const mode = (mode, text = "") => () => { Object.assign(state, { mode, text, bad: "" }); draw(); $("text")?.focus(); };
   const field = (label, kind = "words") => el("div", {}, el("label", { for: "text" }, label),
@@ -326,9 +330,9 @@ function question(q) {
   }[state.mode]();
   return el("div", { class: "ask" },
     el("div", {},
-      badge("waiting", interrupted ? "Interrupted" : "Approval required"),
+      inChat ? null : badge("waiting", interrupted ? "Interrupted" : "Approval required"),
       el("h2", {}, interrupted ? `Did ${name} run?` : name),
-      el("p", { class: "soft" }, `Requested by ${q.asker} in `, el("a", { class: "link", href: runLink(q.project, q.run) }, q.run), " ", ago(q.since))),
+      inChat ? el("p", { class: "soft" }, `Requested by ${q.asker}`) : el("p", { class: "soft" }, `Requested by ${q.asker} in `, el("a", { class: "link", href: runLink(q.project, q.run) }, q.run), " ", ago(q.since))),
     interrupted ? el("p", {}, `The program stopped after it started ${name}, before it could save the result. Check whether it went through, then record what happened.`) : null,
     el("div", {}, el("h3", {}, "Parameters"),
       Object.keys(values).length ? fields(values) : el("p", { class: "soft" }, "None.")),
@@ -336,7 +340,7 @@ function question(q) {
     input,
     el("div", { class: "row actions" }, buttons),
     q.facts.length ? el("div", {}, el("h3", {}, "Findings from earlier steps"), fields(Object.fromEntries(q.facts.map((f, i) => [q.facts.findIndex((o) => o.name === f.name) === i ? f.name : `${f.name} (${i + 1})`, f.text])))) : null,
-    q.asked ? el("div", {}, el("h3", {}, `Instructions to ${q.asker}`), el("pre", {}, plain(q.asked))) : null);
+    q.asked && !inChat ? el("div", {}, el("h3", {}, `Instructions to ${q.asker}`), el("pre", {}, plain(q.asked))) : null);
 }
 
 function history_() {
@@ -348,6 +352,86 @@ function history_() {
       el("span", {}, said(a.reply)),
       el("span", {}, a.run, el("small", {}, a.project)), ago(a.at, "num soft"))),
     el("p", { class: "more-rows soft" }, "Only decisions made in this console are listed. It doesn’t record who made them."));
+}
+
+// ---------------------------------------------------------------- chat
+
+let draft = "";  // not in the state, so that typing doesn't redraw the page
+
+const SETUP = `DBOS.launch()
+serve(handle_expense)  # from agentcrux.dbos`;
+const keyOf = (offer) => `${offer.project}/${offer.name}`;
+
+function chat(id) {
+  const now = state.chat;
+  const top = (actions = []) => page("Chat", { about: "Tell an agent what you need. Each message starts a run of its workflow.", actions });
+  if (!now) return [top(), $("problem").hidden ? loading() : null];
+  const { offers, chats } = now;
+  if (!offers.length && !chats.length) return [top(), empty("chat", "No program offers a chat yet",
+    "Let your program offer its workflow, as below, and leave it running. It then appears here by itself. Its project must be added to this console.",
+    el("pre", {}, SETUP), state.overview.projects.length ? null : button("Add project", () => startAdding(), "b go"))];
+  const thread = now.chat && now.chat.id === id ? now.chat : null;
+  const start = () => { draft = ""; location.hash = "chat"; draw(); $("draft")?.focus(); };
+  return [top([button("New chat", start, id ? "b go" : "b")]),
+    el("div", { class: "panel split chat" },
+      el("div", { class: "list" }, chats.length ? chats.map((c) => el("a", { href: `#chat/${c.id}`, "aria-current": c.id === id ? "true" : null },
+        el("b", { class: "cut" }, plain(c.title)), el("small", {}, `${c.workflow}, ${when(c.at)}`))) : el("p", { class: "quiet" }, "Your chats are listed here.")),
+      id && !thread ? el("p", { class: "quiet" }, "Loading") : conversation(thread, offers))];
+}
+
+function conversation(thread, offers) {
+  const offer = thread ? offers.find((o) => o.project === thread.project && o.name === thread.workflow)
+    : offers.find((o) => keyOf(o) === state.picked) || offers[0];
+  const last = thread?.messages.at(-1);
+  const busy = Boolean(last) && ["unfinished", "waiting"].includes(last.state);
+  const send = async () => {
+    if (!draft.trim() || state.sending || busy) return;
+    state.sending = true;
+    draw();
+    const done = await change("/api/say", { project: offer.project, workflow: offer.name, text: draft, chat: thread?.id || "" });
+    state.sending = false;
+    if (done) {
+      draft = "";
+      toEnd = true;
+      if (thread) await refresh(); else location.hash = `chat/${done.id}`;
+    }
+    draw();
+  };
+  const field = el("textarea", { id: "draft", class: "words", rows: 2, "aria-label": "Message", value: draft, placeholder: offer ? `Message ${offer.name}` : "", input: (e) => { draft = e.target.value; } });
+  field.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+  return el("div", { class: "talk" },
+    thread ? el("p", { class: "with" }, el("b", {}, thread.workflow), el("small", {}, thread.project))
+      : offers.length > 1 ? el("p", { class: "with" }, el("label", { for: "workflow" }, "Workflow"),
+        pick("workflow", "Workflow", offer ? keyOf(offer) : "", offers.map((o) => [keyOf(o), `${o.name} (${o.project})`]), (v) => { state.picked = v; }))
+        : offer ? el("p", { class: "with" }, el("b", {}, offer.name), el("small", {}, offer.project)) : null,
+    el("div", { class: "messages" }, thread ? thread.messages.map((m) => [
+      el("p", { class: "mine wrap", title: exact(m.at) }, plain(m.text)), reply(thread, m)])
+      : el("div", { class: "hello" }, icon("chat"), el("h2", {}, offer ? "What do you need?" : "No workflow is on offer now"), offer?.about ? el("p", {}, plain(offer.about)) : null)),
+    offer ? el("div", { class: "write" },
+      state.bad ? el("p", { class: "warn", role: "alert" }, plain(state.bad)) : null,
+      el("div", { class: "row" }, field, Object.assign(button(state.sending ? "Sending" : "Send", send, "b go"), { disabled: state.sending || busy })),
+      el("small", {}, busy ? "You can write again when this run has ended." : offer.history ? "The agent sees the earlier messages of this chat." : "Each message stands alone. The agent doesn’t see the earlier ones."))
+      : thread ? el("p", { class: "quiet" }, "This workflow is no longer on offer.") : null);
+}
+
+/** What became of a message: the steps while it runs, a request for approval, and the reply. */
+function reply(thread, m) {
+  const link = el("a", { class: "link", href: runLink(thread.project, m.run) }, m.run);
+  const head = (kind, text) => el("p", { class: "row" }, kind ? badge(kind, text) : null, el("small", {}, link));
+  const asks = open().find((q) => q.project === thread.project && q.run === m.run);
+  if (!m.state) return el("div", { class: "theirs" }, el("p", { class: "soft" }, "This run is no longer on record."));
+  if (m.state === "finished") return el("div", { class: "theirs" }, el("p", { class: "wrap" }, m.reply ? plain(m.reply) : "Done. The workflow returned no text."), head());
+  if (m.state === "failed") return el("div", { class: "theirs" }, head("failed"), el("p", { class: "wrap warn" }, plain(m.error)));
+  if (m.state === "cancelled") return el("div", { class: "theirs" }, head("cancelled"));
+  if (m.queued) {
+    const { late } = m;
+    return el("div", { class: "theirs" }, head("unfinished", late ? "Waiting for the program" : "Starting"),
+      late ? el("p", {}, `${thread.project} doesn’t seem to be running, or is busy. Start its program, and it takes this message. `,
+        button("Take it back", async () => { await change("/api/cancel", { project: thread.project, run: m.run }); refresh(); }, "link")) : null);
+  }
+  return el("div", { class: `theirs ${asks ? "asks" : ""}` }, head(asks ? "waiting" : "unfinished", asks ? (asks.call.interrupted ? "Interrupted" : "Approval required") : "Working"),
+    m.steps?.length ? el("ul", { class: "doing" }, m.steps.map((s) => el("li", {}, el("span", { class: `mark ${s.state}` }, icon(SIGNS[s.state] || "dots")), s.name))) : null,
+    asks ? question(asks, true) : null);
 }
 
 // ---------------------------------------------------------------- the list of runs
@@ -743,15 +827,19 @@ function draw() {
     if (on) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
   const active = document.activeElement;
+  const atEnd = toEnd || innerHeight + scrollY >= document.documentElement.scrollHeight - 60;
   const [id, from, to] = [active.id, active.selectionStart, active.selectionEnd];
-  $("view").replaceChildren(...{ inbox, runs, run, trace, overview, cost, projects, add }[view](...rest).filter(Boolean));
+  $("view").replaceChildren(...{ inbox, runs, run, trace, overview, cost, projects, add, chat }[view](...rest).filter(Boolean));
   if (id && $(id) && $("view").contains($(id))) {
     $(id).focus();
     try { $(id).setSelectionRange(from, to); } catch { /* a select has none */ }
   }
+  if (view === "chat" && atEnd && state.chat) { scrollTo(0, document.documentElement.scrollHeight); toEnd = false; }
 }
 
-addEventListener("hashchange", () => { state.step = null; scrollTo(0, 0); draw(); refresh(); });
+let toEnd = false;  // whether to show the newest message
+
+addEventListener("hashchange", () => { Object.assign(state, { step: null, bad: "" }); toEnd = route()[0] === "chat"; if (!toEnd) scrollTo(0, 0); draw(); refresh(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (!document.hidden) refresh(); }, 2000);
 draw();

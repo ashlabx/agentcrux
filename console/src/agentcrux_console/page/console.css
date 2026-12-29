@@ -140,6 +140,29 @@ button.tr { width: 100% }
 .fields dd { max-height: 16em; overflow: auto }
 .actions { padding-top: 2px }
 
+/* Chat */
+.b:disabled { opacity: .55; cursor: default }
+.list > a { display: grid; gap: 3px; padding: 12px 16px; border-bottom: 1px solid var(--line); border-inline-start: 3px solid transparent }
+.list > a:hover { background: var(--mute) }
+.chat { overflow: visible; min-height: calc(100vh - 150px) }
+.chat .list { border-start-start-radius: 8px; border-end-start-radius: 8px }
+.talk { display: flex; flex-direction: column }
+.with { display: flex; gap: 10px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line) }
+.messages { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px }
+.mine { align-self: flex-end; max-width: 75%; background: var(--act); color: var(--actink); border-radius: 12px 12px 3px 12px; padding: 9px 14px }
+.theirs { align-self: flex-start; max-width: 85%; display: grid; gap: 8px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px 12px 12px 3px; padding: 11px 15px }
+.theirs.asks { width: 100%; max-width: 640px }
+.theirs .ask { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px }
+.theirs .ask h2 { margin-top: 0 }
+.doing { display: flex; flex-wrap: wrap; gap: 6px 16px }
+.doing li { display: flex; align-items: center; gap: 6px }
+.hello { margin: auto; display: grid; gap: 6px; justify-items: center; text-align: center; color: var(--soft) }
+.hello .i { width: 28px; height: 28px }
+.hello h2 { font-size: 16px; color: var(--ink) }
+.write { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); border-end-end-radius: 8px; padding: 12px 20px 14px; display: grid; gap: 6px }
+.write .row { flex-wrap: nowrap; align-items: flex-end }
+.write textarea { min-height: 60px; margin: 0; resize: vertical }
+
 /* Run */
 .props { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 24px; padding: 14px 16px }
 .props dt { color: var(--soft); font-size: 12.5px }
@@ -223,6 +246,8 @@ button.folder:hover { background: var(--raised) }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .cards, .split { grid-template-columns: minmax(0, 1fr) }
   .list { border-inline-end: 0 }
+  .chat { grid-template-rows: auto 1fr }
+  .chat .list { max-height: 190px; overflow: auto; border-end-start-radius: 0; border-start-end-radius: 8px }
   .runs .tr { grid-template-columns: minmax(0, 1fr) 150px 80px 110px }
   .runs .tr > :nth-child(3), .runs .tr > :nth-child(5) { display: none }
   .answers .tr { grid-template-columns: minmax(0, 1fr) auto }

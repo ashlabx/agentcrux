@@ -2,8 +2,10 @@
 
 import contextlib
 import pickle
+import signal
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -34,7 +36,7 @@ from agentcrux import (
     run_tools,
     tool,
 )
-from agentcrux.dbos import MARK, agent_step, answer, open_questions, run_once
+from agentcrux.dbos import MARK, OFFER, agent_step, answer, offer, open_questions, run_once, serve
 from agentcrux.llm import MockLLMProvider
 from agentcrux.metrics import InMemoryMetricsProvider
 from agentcrux.observability.otel_provider import OtelObservabilityProvider
@@ -506,6 +508,101 @@ def test_spans_say_which_workflow_they_belong_to(start, chats, pay):
     outside = [("llm.call", None, None), ("agent.run", None, None)]
     assert inside == [(name, "w", "payer") for name in names] + outside
     assert "payer" not in str(telemetry["metrics"].snapshot())  # each id would be a new series
+
+
+def from_outside(url, text, name, id, **more):
+    """As the console does it, from another program."""
+    client = DBOSClient(system_database_url=url)
+    options = {"queue_name": OFFER, "workflow_name": name, "workflow_id": id}
+    result = client.enqueue(options, text, **more).get_result()
+    client.destroy()
+    return result
+
+
+def test_offering_workflows_for_a_chat(start, url):
+    @DBOS.workflow()
+    def shout(text, history=()):
+        """Say it louder.
+
+        More about it.
+        """
+        return " ".join([*(m.content for m in history), text.upper()])
+
+    @DBOS.workflow(name="other")
+    def plain(text):
+        return text
+
+    name = shout.dbos_function_name
+    version = DBOS.application_version
+    offer(shout, plain)
+    offer(shout, plain)  # as after a restart
+    (recorded,) = DBOS.list_workflows(name=OFFER)
+    assert recorded.output == [
+        {"name": name, "about": "Say it louder.", "history": True},
+        {"name": "other", "about": "", "history": False},
+    ]
+    assert from_outside(url, "hi", name, "a") == "HI"
+    assert from_outside(url, "hi", name, "b", history=[Message.user("earlier")]) == "earlier HI"
+    assert from_outside(url, "hi", "other", "c") == "hi"
+    offer(plain)
+    assert len(DBOS.list_workflows(name=OFFER)) == 2
+    assert DBOS.application_version == version
+
+
+def test_serving_until_ctrl_c(start, monkeypatch, capsys):
+    """Also when the signal arrives in another thread, which doesn't wake the main one."""
+
+    @DBOS.workflow(name="echo")
+    def echo(text):
+        return text
+
+    def offer_and_interrupt(*workflows):
+        offer(*workflows)
+        threading.Timer(0.5, signal.raise_signal, [signal.SIGINT]).start()
+
+    monkeypatch.setattr("agentcrux.dbos.offer", offer_and_interrupt)
+    # A shell lets programs that it starts in the background ignore Ctrl-C.
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        serve(echo)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert capsys.readouterr().out.endswith("Stopping.\n")
+    assert len(DBOS.list_workflows(name=OFFER)) == 1
+
+
+def test_what_can_not_be_offered(start):
+    with pytest.raises(ConfigError, match="isn't a DBOS workflow"):
+        offer(lambda text: text)
+    for function in (lambda: 1, lambda text, more: 1):
+        with pytest.raises(ConfigError, match="one argument"):
+            offer(DBOS.workflow(name=f"bad{function.__code__.co_argcount}")(function))
+
+
+def test_importing_does_not_change_the_version_of_a_program(tmp_path):
+    """DBOS only goes on with workflows of the same version."""
+    code = """
+from dbos import DBOS
+{}
+config = {{"name": "app", "system_database_url": "sqlite:///{}.db", "run_admin_server": False}}
+DBOS(config={{**config, "log_level": "ERROR"}})
+@DBOS.workflow()
+def w(): ...
+DBOS.launch()
+print(DBOS.application_version)
+DBOS.destroy()
+"""
+    versions = {
+        subprocess.run(
+            [sys.executable, "-c", code.format(line, name)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for name, line in (("a", ""), ("b", "import agentcrux.dbos"))
+    }
+    assert len(versions) == 1 and versions != {""}
 
 
 def test_without_the_extra():

@@ -56,6 +56,23 @@ def _remove(console: Console, data: Any) -> None:
     console.remove(data["name"])
 
 
+def _say(console: Console, data: Any) -> dict[str, Any]:
+    return console.say(data["project"], data["workflow"], data["text"], data.get("chat", ""))
+
+
+def _cancel(console: Console, data: Any) -> None:
+    console.cancel(data["project"], data["run"])
+
+
+_WORK = {
+    "/api/answer": _answer,
+    "/api/add": _add,
+    "/api/remove": _remove,
+    "/api/say": _say,
+    "/api/cancel": _cancel,
+}
+
+
 class ConsoleServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"  # on Windows it would let others share the port
@@ -105,6 +122,8 @@ class _Handler(BaseHTTPRequestHandler):
                 )
             elif url.path == "/api/run":
                 self._reply(lambda console: console.run(query["project"], query["id"]))
+            elif url.path == "/api/chat":
+                self._reply(lambda console: console.chat(query.get("id", "")))
             elif url.path == "/api/folders":
                 self._reply(lambda console: console.look(query.get("path", "")))
             elif url.path == "/api/answers":
@@ -119,7 +138,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         length = self.headers.get("Content-Length", "")
-        work = {"/api/answer": _answer, "/api/add": _add, "/api/remove": _remove}.get(self.path)
+        work = _WORK.get(self.path)
         if not work or not length.isdigit() or int(length) > _LARGEST:
             self._send_error(HTTPStatus.BAD_REQUEST, "this request can't be used")
             return

@@ -20,7 +20,7 @@ from agentcrux import (
     Respond,
     get_conversation_provider,
 )
-from agentcrux.dbos import MARK, DBOSClient, Question, answer, open_questions
+from agentcrux.dbos import MARK, OFFER, DBOSClient, Question, answer, open_questions
 from pydantic_core import to_jsonable_python
 
 _LONGEST = 4_000
@@ -95,7 +95,7 @@ class Runs:
         found = newest[: _SEARCHED if chosen else limit]
         if older := waiting - {workflow.workflow_id for workflow in found}:
             found += self._workflows(workflow_ids=[*older], sort_desc=True)
-        runs = [_summary(w, w.workflow_id in waiting) for w in found]
+        runs = [_summary(w, w.workflow_id in waiting) for w in found if w.name != OFFER]
         if chosen:
             words = search.lower()
             runs = [
@@ -140,7 +140,9 @@ class Runs:
             node = next((n for n in nodes if n["state"] == "waiting"), None)
             trace = node.get("trace", []) if node else []
             asked = [part["text"] for part in trace if part["kind"] == "asked"]
-            said = [part["text"] for part in trace if part["kind"] == "said"]
+            # What was said before the last request, as in a chat, isn't about this call.
+            start = max((i for i, part in enumerate(trace) if part["kind"] == "asked"), default=0)
+            said = [part["text"] for part in trace[start:] if part["kind"] == "said"]
             found.append(
                 {
                     **_question(question),
@@ -194,6 +196,41 @@ class Runs:
             "questions": [_question(q) for q in questions],
             "answered": any(id in self._line(workflow_id) for workflow_id, _ in self.answered),
             "events": events,
+        }
+
+    def offers(self) -> list[dict[str, Any]]:
+        """The workflows that can be started from here, as its program said when it started."""
+        found = self.client.list_workflows(
+            name=OFFER, status="SUCCESS", sort_desc=True, limit=1, load_input=False
+        )
+        return found[0].output if found else []
+
+    def start(self, name: str, id: str, text: str, history: list[Message] | None) -> None:
+        """Put a workflow in the queue. It runs once its program does."""
+        more = {} if history is None else {"history": history}
+        options = {"queue_name": OFFER, "workflow_name": name, "workflow_id": id}
+        self.client.enqueue(options, text, **more)
+
+    def cancel(self, id: str) -> None:
+        """Take a workflow that hasn't started out of the queue."""
+        if not self.client.list_workflows(workflow_ids=[id], status="ENQUEUED"):
+            raise ConfigError("this has started already")
+        self.client.cancel_workflow(id)
+
+    def results(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        """How far these runs are, and what they returned."""
+        if not ids:
+            return {}
+        waiting = {self._root(question.workflow_id) for question in self._questions()}
+        found = self.client.list_workflows(workflow_ids=ids, load_input=False)
+        return {
+            w.workflow_id: {
+                "state": _summary(w, w.workflow_id in waiting)["state"],
+                "queued": w.status == "ENQUEUED",
+                "reply": show(w.output),
+                "error": show_error(w.error),
+            }
+            for w in found
         }
 
     def error(self, id: str) -> str:

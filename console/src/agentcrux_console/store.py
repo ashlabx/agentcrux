@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS projects (
 CREATE TABLE IF NOT EXISTS answers (
     id INTEGER PRIMARY KEY, at INTEGER NOT NULL, project TEXT NOT NULL, run TEXT NOT NULL,
     asker TEXT NOT NULL, tool TEXT NOT NULL, arguments TEXT NOT NULL, reply TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS messages (
+    run TEXT PRIMARY KEY, chat TEXT NOT NULL, at INTEGER NOT NULL, project TEXT NOT NULL,
+    workflow TEXT NOT NULL, text TEXT NOT NULL);
 """
 
 
@@ -133,6 +136,39 @@ class Store:
             answer["arguments"] = json.loads(answer["arguments"])
             answer["reply"] = json.loads(answer["reply"])
         return found
+
+    def save_message(self, chat: str, project: str, workflow: str, text: str, run: str) -> None:
+        with self._database() as db:
+            db.execute(
+                "INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)",
+                (run, chat, int(time.time() * 1000), project, workflow, text),
+            )
+
+    def remove_message(self, run: str) -> None:
+        with self._database() as db:
+            db.execute("DELETE FROM messages WHERE run = ?", (run,))
+
+    def messages(self, chat: str) -> list[dict[str, Any]]:
+        """What was written in a chat, the oldest first."""
+        names = ("run", "at", "project", "workflow", "text")
+        with self._database() as db:
+            rows = db.execute(
+                f"SELECT {', '.join(names)} FROM messages WHERE chat = ? ORDER BY rowid", (chat,)
+            )
+            return [dict(zip(names, row, strict=True)) for row in rows]
+
+    def chats(self, limit: int = 100) -> list[dict[str, Any]]:
+        """The chats with the newest messages first. A chat is called by its first message."""
+        names = ("id", "project", "workflow", "at", "title")
+        with self._database() as db:
+            rows = db.execute(
+                "SELECT chat, project, workflow, max(at), "
+                "(SELECT substr(text, 1, 200) FROM messages AS m WHERE m.chat = messages.chat "
+                "ORDER BY rowid LIMIT 1) "
+                "FROM messages GROUP BY chat ORDER BY max(rowid) DESC LIMIT ?",
+                (limit,),
+            )
+            return [dict(zip(names, row, strict=True)) for row in rows]
 
     @contextmanager
     def _database(self) -> Iterator[sqlite3.Connection]:

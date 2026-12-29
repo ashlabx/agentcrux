@@ -1,13 +1,15 @@
 """All projects together. One that can't be read doesn't get in the way of the others."""
 
 import math
+import secrets
 import threading
+import time
 from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
 
-from agentcrux import ConfigError
+from agentcrux import ConfigError, Message
 
 from . import folders
 from .runs import Runs
@@ -15,6 +17,8 @@ from .store import Project, Store
 from .telemetry import Telemetry, midnight
 
 T = TypeVar("T")
+_LATE = 6000
+"""Milliseconds after which a message should have been taken by its program."""
 
 
 class Console:
@@ -171,6 +175,65 @@ class Console:
 
     def answers(self) -> dict[str, Any]:
         return {"answers": self.store.answers()}
+
+    def chat(self, id: str = "") -> dict[str, Any]:
+        """The workflows to chat with, all chats, and one of them with its messages."""
+        offers = []
+        for project in self.store.projects():
+            found, _ = self._try(project, Runs.offers)
+            offers += [{**offer, "project": project.name} for offer in found or []]
+        chat = None
+        if messages := self.store.messages(id) if id else []:
+            project, workflow = messages[0]["project"], messages[0]["workflow"]
+            chat = {"id": id, "project": project, "workflow": workflow, "messages": messages}
+            results = self._with(
+                self._project(project), lambda runs: runs.results([m["run"] for m in messages])
+            )
+            gone = {"state": "", "queued": False, "reply": "", "error": ""}
+            for message in messages:
+                message.update(results.get(message["run"], gone))
+            last = messages[-1]
+            last["late"] = last["queued"] and time.time() * 1000 - last["at"] > _LATE
+            if last["state"] in ("unfinished", "waiting"):
+                run = self._with(self._project(project), lambda runs: runs.get(last["run"]))
+                nodes = [node for column in run["columns"] for node in column] if run else []
+                last["steps"] = [{"name": n["name"], "state": n["state"]} for n in nodes]
+        return {"offers": offers, "chats": self.store.chats(), "chat": chat}
+
+    def say(self, project: str, workflow: str, text: str, chat: str = "") -> dict[str, Any]:
+        """Start a workflow with a message, in a new chat or as the next one in `chat`."""
+        if not isinstance(text, str) or not (text := text.strip()):
+            raise ConfigError("write a message first")
+
+        def send(runs: Runs) -> str:
+            offer = next((o for o in runs.offers() if o["name"] == workflow), None)
+            if offer is None:
+                raise ConfigError(f"{project} doesn't offer {workflow} for a chat")
+            before = self.store.messages(chat) if chat else []
+            if any((m["project"], m["workflow"]) != (project, workflow) for m in before):
+                raise ConfigError("this chat is with another workflow")
+            results = runs.results([message["run"] for message in before])
+            if any(r["state"] in ("unfinished", "waiting") for r in results.values()):
+                raise ConfigError("the last message is still being worked on")
+            history = []
+            for message in before:
+                result = results.get(message["run"])
+                if result and result["state"] == "finished" and result["reply"]:
+                    history.append(Message.user(message["text"]))
+                    history.append(Message(role="assistant", content=result["reply"]))
+            id, run = chat or secrets.token_hex(8), f"{workflow}-{secrets.token_hex(3)}"
+            self.store.save_message(id, project, workflow, text, run)
+            try:
+                runs.start(workflow, run, text, history if offer["history"] else None)
+            except BaseException:
+                self.store.remove_message(run)
+                raise
+            return id
+
+        return {"id": self._with(self._project(project), send)}
+
+    def cancel(self, project: str, run: str) -> None:
+        self._with(self._project(project), lambda runs: runs.cancel(run))
 
     def look(self, place: str = "") -> dict[str, Any]:
         """What is in a folder. It starts next to the projects that are there already."""

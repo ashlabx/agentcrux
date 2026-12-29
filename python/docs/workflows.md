@@ -77,6 +77,13 @@ as it takes, even if you restart the program.
 To answer from another program, such as a web page, pass
 `client=DBOSClient(system_database_url=...)` to both functions.
 
+## Starting from the console
+
+`serve(handle_return)` keeps a program running, and lets the
+[agentcrux console](../../console/README.md#chat-with-a-workflow) start the workflow from a chat.
+Call it after `DBOS.launch()`. The workflow gets the message as its first argument, and the earlier
+messages as `history`, if it has such a parameter.
+
 ## Good to know
 
 - **Call `agent_step()` from the workflow itself**, not from inside a step.
