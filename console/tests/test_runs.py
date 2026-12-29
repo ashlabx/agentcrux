@@ -3,6 +3,7 @@
 
 import threading
 import time
+from sqlite3 import DatabaseError
 
 import pytest
 from agentcrux import ConfigError, LLMRequestError, Message, ToolCall
@@ -289,13 +290,24 @@ def test_values_as_text():
     assert show("gASVBgAAAAAAAACMAmhplC4=") == "(only the workflow's own program can read this)"
 
 
-def test_a_broken_file_is_closed(tmp_path, monkeypatch):
-    closed = []
-    destroy = DBOSClient.destroy
-    monkeypatch.setattr(DBOSClient, "destroy", lambda self: (closed.append(1), destroy(self)))
+def test_a_broken_file_is_not_left_open(tmp_path, monkeypatch):
+    """Older SQLite versions notice it late, after DBOS opened the file."""
+    monkeypatch.setattr("agentcrux_console.runs.DBOSClient", None)
     file = tmp_path / "workflows.db"
     file.write_text("this isn't a database, " * 100)
-    with pytest.raises(Exception, match="not a database"):
+    with pytest.raises(DatabaseError, match="not a database"):
         Runs(str(file))
-    assert closed
     file.unlink()
+
+
+def test_a_database_that_cannot_be_reached_is_closed(url, monkeypatch):
+    def fail(self):
+        raise ConnectionError("no answer")
+
+    closed = []
+    destroy = DBOSClient.destroy
+    monkeypatch.setattr(DBOSClient, "check_connection", fail)
+    monkeypatch.setattr(DBOSClient, "destroy", lambda self: (closed.append(1), destroy(self)))
+    with pytest.raises(ConnectionError):
+        Runs(url)
+    assert closed

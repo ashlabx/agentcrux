@@ -5,7 +5,9 @@ import json
 import logging
 import math
 import pickletools
+import sqlite3
 from collections.abc import Iterable
+from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -56,6 +58,9 @@ class Runs:
             file = Path(workflows).expanduser().absolute()
             if not file.is_file():
                 raise ConfigError(f"there is no {file}; name the file that DBOS keeps workflows in")
+            # DBOS would keep a broken file open, which Windows then locks.
+            with closing(sqlite3.connect(file)) as db:
+                db.execute("PRAGMA schema_version").fetchone()
             # In a URL, these two would mean something else.
             path = file.as_posix().replace("%", "%25").replace("?", "%3F")
             workflows = f"sqlite:///{path}"
@@ -65,7 +70,7 @@ class Runs:
         try:
             self.client.check_connection()
         except Exception:
-            self.client.destroy()  # otherwise a broken file stays open, and Windows locks it
+            self.client.destroy()
             raise
         self._chats = Path(chats).expanduser() if chats else None
         self.answered: set[tuple[str, str]] = set()
