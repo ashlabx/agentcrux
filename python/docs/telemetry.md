@@ -50,6 +50,8 @@ It prints the answer and the totals, and logs each step as a line of JSON. Short
   `record_content=True`.
 - **Cost:** needs `pricing` in the LLM's config. `run.cost` then has it for one run.
 - **OpenTelemetry:** use `provider="otel"` for both, and `pip install "agentcrux[otel]"`.
+- **Workflows:** the spans of an agent in a [workflow](workflows.md) also carry the id of the
+  workflow and the name of the step, if you pass `observability` to `agent_step()`.
 - **Your own steps:** see [`telemetry.py`](../examples/telemetry.py).
 
 Example: [`watch_agent.py`](../examples/watch_agent.py), which is the program above.

@@ -18,6 +18,9 @@ Each page shows a real run, and where it falls short.
 
 ## Start here
 
+**Want to chat with your agent, and approve what it does?** Follow [Your first agent with
+approvals](https://github.com/ashlabx/agentcrux/blob/main/python/docs/start.md), in about ten minutes. Or begin with a few lines of Python, as below.
+
 This agent runs entirely on your computer. You need Python 3.11 or later and
 [Ollama](https://ollama.com), but no account or API key.
 
@@ -132,6 +135,7 @@ For OpenAI, set `OPENAI_API_KEY`. The [models page](https://github.com/ashlabx/a
 - [Evaluation](https://github.com/ashlabx/agentcrux/blob/main/python/docs/evaluation.md): test how well an agent answers
 - [Tests from your documents](https://github.com/ashlabx/agentcrux/blob/main/python/docs/tests-from-documents.md): questions that a model writes and you approve
 - [Teams](https://github.com/ashlabx/agentcrux/blob/main/python/docs/teams.md): agents that help each other, also on other computers
+- [Programs from a config](https://github.com/ashlabx/agentcrux/blob/main/python/docs/apps.md): describe your agents in a file, and chat with them (experimental)
 - [Workflows](https://github.com/ashlabx/agentcrux/blob/main/python/docs/workflows.md): several steps that survive a crash, with agents among them (experimental)
 - [Code execution](https://github.com/ashlabx/agentcrux/blob/main/python/docs/code-execution.md): let a model run Python in a Docker sandbox
 - [How it is built](https://github.com/ashlabx/agentcrux/blob/main/python/docs/design.md): all layers and providers, and your own code before and after each call

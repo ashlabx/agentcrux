@@ -10,6 +10,8 @@ from contextlib import aclosing, closing
 from datetime import date
 
 import pytest
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -509,6 +511,20 @@ def test_spans_are_nested_even_across_threads(run):
         ("tool.call", "agent.run"),
         ("tool.call", "agent.run"),
     ]
+
+
+def test_a_rejected_call_is_logged_in_the_trace_of_its_run(run):
+    spans, logs = InMemorySpanExporter(), InMemoryLogRecordExporter()
+    tracer_provider, logger_provider = TracerProvider(), LoggerProvider()
+    tracer_provider.add_span_processor(SimpleSpanProcessor(spans))
+    logger_provider.add_log_record_processor(SimpleLogRecordProcessor(logs))
+    observability = OtelObservabilityProvider(
+        tracer_provider=tracer_provider, logger_provider=logger_provider
+    )
+    run(script(call("made_up"), "ok"), "Go", [], observability=observability)
+    (log,) = logs.get_finished_logs()
+    (span,) = spans.get_finished_spans()
+    assert (log.log_record.span_id, span.name) == (span.context.span_id, "agent.run")
 
 
 @pytest.mark.parametrize("record", [False, True])

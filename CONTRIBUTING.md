@@ -78,4 +78,7 @@ it needs a package. Check that the package's license allows use in an Apache-2.0
 The build runs the tests on Linux and Windows with several versions of Python. All of its checks must
 pass before a pull request can be merged.
 
+The maintainer, [ashlabx](https://github.com/ashlabx), reviews every pull request and decides what is
+merged and released.
+
 By contributing, you agree that your work is under the project's [license](LICENSE), Apache 2.0.

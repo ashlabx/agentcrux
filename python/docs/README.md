@@ -4,6 +4,7 @@ New here? [Run your first agent](../README.md#start-here), then build an assista
 
 **Start**
 
+- [Your first agent with approvals](start.md): chat with it in the console, and see each step and its cost
 - [Build your first assistant](first-assistant.md): from your own files, with a test, in about ten minutes
 - [Use cases](use-cases/README.md): what you can do with it, each with a real run
 
@@ -25,6 +26,7 @@ New here? [Run your first agent](../README.md#start-here), then build an assista
 - [Evaluation](evaluation.md): test how well an agent answers
 - [Tests from your documents](tests-from-documents.md): questions that a model writes and you approve
 - [Teams](teams.md): agents that help each other, also on other computers
+- [Programs from a config](apps.md): describe your agents in a file, and chat with them (experimental)
 - [Workflows](workflows.md): several steps that survive a crash, with agents among them (experimental)
 - [Code execution](code-execution.md): let a model run Python in a Docker sandbox
 - [How it is built](design.md): all layers and providers, and your own code before and after each call
