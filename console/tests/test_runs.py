@@ -8,7 +8,7 @@ import pytest
 from agentcrux import ConfigError, LLMRequestError, Message, ToolCall
 from agentcrux.dbos import agent_step, answer, run_once
 from agentcrux.llm import MockLLMProvider, Round
-from dbos import DBOS
+from dbos import DBOS, DBOSClient
 from test_dbos import (
     call,
     chats,
@@ -287,3 +287,15 @@ def test_values_as_text():
     assert show(object()).startswith('"<object')
     assert show("gAxle") == "gAxle"
     assert show("gASVBgAAAAAAAACMAmhplC4=") == "(only the workflow's own program can read this)"
+
+
+def test_a_broken_file_is_closed(tmp_path, monkeypatch):
+    closed = []
+    destroy = DBOSClient.destroy
+    monkeypatch.setattr(DBOSClient, "destroy", lambda self: (closed.append(1), destroy(self)))
+    file = tmp_path / "workflows.db"
+    file.write_text("this isn't a database, " * 100)
+    with pytest.raises(Exception, match="not a database"):
+        Runs(str(file))
+    assert closed
+    file.unlink()

@@ -278,7 +278,8 @@ def test_finding_and_adding_a_project(server, store, start, tmp_path):
         status, body, _ = request(server, "POST", path, json.dumps(data))
         return status, json.loads(body)
 
-    parent, folder = tmp_path.resolve() / "all", tmp_path.resolve() / "all" / "my #1 shop?"
+    parent = tmp_path.resolve() / "all"
+    folder = parent / ("my #1 shop%20" if os.name == "nt" else "my #1 shop?")
     (parent / ".hidden").mkdir(parents=True)
     folder.mkdir()
     server.console.close()  # so that the copy has everything

@@ -197,7 +197,8 @@ class Telemetry:
             db.row_factory = sqlite3.Row
             rows = db.execute(
                 f"SELECT {_DETAILS} FROM spans WHERE project = ? AND {where} "
-                "ORDER BY started LIMIT 2000",
+                # A coarse clock gives several the same start. They arrive in the order they ended.
+                "ORDER BY started, parent != '', rowid LIMIT 2000",
                 (project, trace or workflow),
             ).fetchall()
         return [{**dict(row), "attributes": json.loads(row["attributes"])} for row in rows]

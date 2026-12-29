@@ -81,6 +81,22 @@ def sent(project="shop", *, ago=0.0, trace="a", id="1", parent="", name="llm.cal
 # --- runs
 
 
+def test_steps_that_started_at_the_same_time(server, console, monkeypatch):
+    """As with the coarse clock of Windows. The inner ones end first, so they arrive first."""
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
+    for id, parent, name in (
+        ("2", "1", "llm.call"),
+        ("3", "1", "tool.call"),
+        ("1", "", "agent.run"),
+    ):
+        body = sent(id=id, parent=parent, name=name)
+        assert request(server, "POST", "/v1/traces", body, **PROTOBUF)[0] == 200
+    (row,) = console.runs()["runs"]
+    names = [span["name"] for span in console.trace("shop", row["id"])["spans"]]
+    assert names == ["agent.run", "llm.call", "tool.call"]
+
+
 def test_an_agent_outside_a_workflow(console, program, pay):
     watched = program()
     llm = model(

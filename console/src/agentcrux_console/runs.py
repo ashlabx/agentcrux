@@ -61,7 +61,12 @@ class Runs:
             workflows = f"sqlite:///{path}"
         # It warns about each value that only the workflow's own program can read.
         logging.getLogger("dbos").setLevel(logging.ERROR)
-        self.client = DBOSClient(system_database_url=workflows)
+        self.client = DBOSClient(system_database_url=workflows, lazy=True)
+        try:
+            self.client.check_connection()
+        except Exception:
+            self.client.destroy()  # otherwise a broken file stays open, and Windows locks it
+            raise
         self._chats = Path(chats).expanduser() if chats else None
         self.answered: set[tuple[str, str]] = set()
         """Questions that were answered here, but which the workflow hasn't noticed yet."""
