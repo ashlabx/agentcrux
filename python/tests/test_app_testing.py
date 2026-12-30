@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import sys
 import tomllib
 from pathlib import Path
@@ -12,9 +13,12 @@ from test_agent_config_docs import settings
 
 from agentcrux import ConfigError, ToolCall
 from agentcrux.app import App
+from agentcrux.app.config import AppConfig
 from agentcrux.app.testing import AgentTest, TestsConfig, run_tests
 from agentcrux.cli import main
 from agentcrux.llm import MockLLMProvider
+from agentcrux.observability import NoopObservabilityProvider
+from agentcrux.workflows import chat_messages
 
 PAGE = Path(__file__).parent.parent.joinpath("docs/agent-tests.md").read_text(encoding="utf-8")
 SERVER = [sys.executable, str(Path(__file__).with_name("mcp_server.py"))]
@@ -133,6 +137,17 @@ def test_arguments(shop, wanted, ok):
         )
 
 
+@pytest.mark.parametrize(
+    ("unwanted", "ok"),
+    [('["refund"]', False), ("{refund = {order = 42}}", False)]
+    + [("{refund = {order = 43}}", True), ('["send"]', True)],
+)
+def test_what_it_must_not_do(shop, unwanted, ok):
+    report = shop(one(f"results.refund = 'yes'\navoids = {unwanted}"), [[REFUND], "Done."])
+    assert report.ok == ok
+    assert ok or "not met: doesn't use refund" in str(report)
+
+
 @pytest.mark.parametrize("name", ["refund", "send"])
 def test_without_a_result_it_does_not_run(shop, name):
     """Also `send`, which needs no approval, as nobody has said that it is harmless."""
@@ -201,6 +216,47 @@ def test_other_agents_answer_but_do_no_harm_either(shop):
     assert shop(one('calls = ["boss"]\nresults.boss = "Yes"'), [asked, "ok"]).ok
     assert told(shop.support) == ["Yes"]
     assert shop.boss.requests == []
+
+
+def test_a_chat_knows_what_was_done(shop):
+    """An agent that only saw the texts once offered to make a refund again."""
+    tests = one('results.refund = "Refunded"\navoids = ["refund"]').replace(
+        '"Refund 42"', '["Refund 42", "Was it refunded?"]'
+    )
+    report = shop(tests, [[REFUND], "Done.", "Yes."])
+    assert report.ok, report  # `avoids` is only about the last message
+    assert report.results[0].case == "Refund 42 / Was it refunded?"
+    first, *others = [m.content for m in shop.support.requests[-1].messages]
+    assert others == ["Done.", "Was it refunded?"]
+    assert first.endswith('- refund(order=42, amount=19.9): "Refunded"]')
+    assert not shop(tests, [[REFUND], "Done.", [REFUND], "Again."]).ok
+    assert shop.done() == ""
+
+
+def test_a_chat_knows_what_other_agents_did(shop):
+    tests = one('results.send = "Sent"\ncontains = ["yes"]').replace(
+        '"Refund 42"', '["Tell them", "Did you?"]'
+    )
+    replies = [[call("boss", task="Tell them")], "Told.", "Yes."]
+    assert shop(tests, replies, boss=[[call("send", text="hi")], "Sent."]).ok
+    first = shop.support.requests[-1].messages[0].content
+    assert first.count("\n- ") == 1 and '- send(text="hi"): "Sent"' in first
+
+
+def test_a_chat_is_the_same_as_a_real_one(shop, tmp_path):
+    """The record must have the same words as the one that chat_messages() makes."""
+    asked = [call("send", text="hi"), call("find", "2", order=1)]
+    tests = 'real = ["send"]\n' + one('contains = ["yes"]').replace(
+        '"Refund 42"', '["Send it", "Did you?"]'
+    )
+    assert shop(tests, [asked, "Done.", "Yes."]).ok
+    tested = shop.support.requests[-1].messages[:2]
+    app = App.from_config()
+    app.agents.support.llm = MockLLMProvider(replies=[asked, "Done."])
+    with app:
+        run = DBOS.start_workflow(app.agents.support.workflow, "Send it")
+        run.get_result()
+        assert chat_messages(run.workflow_id) == tested
 
 
 def test_what_an_answer_must_have(shop):
@@ -274,6 +330,29 @@ def test_the_docs(title, source):
         assert (rows[name].strip() == "required") == (default not in (None, "", {}, [])), name
 
 
-def test_the_sample_in_the_docs():
-    (sample,) = re.findall(r"^```toml\n(.*?)^```", PAGE, re.M | re.S)
-    assert len(TestsConfig(**tomllib.loads(sample)).tests) == 2
+def test_the_samples():
+    samples = re.findall(r"^```toml\n(.*?)^```", PAGE, re.M | re.S)
+    assert [len(TestsConfig(**tomllib.loads(sample)).tests) for sample in samples] == [2, 1]
+
+
+@pytest.mark.parametrize("folder", [".", ".."])
+def test_the_readme(folder):
+    page = Path(__file__).parent.parent.joinpath(folder, "README.md").read_text(encoding="utf-8")
+    config, tests = re.findall(r"^```toml\n(.*?)^```", page, re.M | re.S)
+    AppConfig(**tomllib.loads(config))
+    TestsConfig(**tomllib.loads(tests))
+
+
+def test_the_example(tmp_path, monkeypatch, capsys):
+    """Its tests must fit its agents. With a model that says nothing useful, they fail."""
+    shutil.copytree(Path(__file__).parent.parent / "examples/support", tmp_path / "support")
+    monkeypatch.setattr(sys, "path", [*sys.path])
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(App, "find_llm", lambda *_: MockLLMProvider(replies=["Hm."] * 9))
+    monkeypatch.setattr(App, "_observability", lambda _: NoopObservabilityProvider())
+    try:
+        assert main(["test", "support"]) == 1
+    finally:
+        sys.modules.pop("tools", None)
+        DBOS.destroy(destroy_registry=True, workflow_completion_timeout_sec=0)
+    assert "FAIL  nothing is refunded twice" in capsys.readouterr().out

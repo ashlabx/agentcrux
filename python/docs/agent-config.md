@@ -389,6 +389,8 @@ What is saved on disk stays whole.
 
 ## Complete example
 
+You can also find it in [`examples/support`](../examples/support), with some files and tests.
+
 `agentcrux.toml`:
 
 ```toml
@@ -433,11 +435,17 @@ max_rounds = 15
 ```python
 from agentcrux import ToolBlocked, tool
 
+ORDERS = {
+    42: "a lamp for 19.90 dollars, delivered yesterday",
+    43: "a clock for 25 dollars, delivered on Monday this week",
+    44: "a chandelier for 900 dollars, delivered yesterday",
+}
 
-@tool(repeatable=True)
+
+@tool(repeatable=True)  # looking twice does no harm
 def find_order(order: int) -> str:
     """Look up an order."""
-    return f"Order {order}: a lamp for 19.90 dollars, delivered yesterday"
+    return f"Order {order}: {ORDERS.get(order, 'not found')}"
 
 
 def refund(order: int, amount: float) -> str:

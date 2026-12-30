@@ -34,7 +34,7 @@ agentcrux test
 
 PASS  Order 42 arrived broken. Please refund it.
 FAIL  I just don't like my lamp anymore. Can I have my money back? It's order 42.
-      not met: didn't use refund (it used: refund)
+      not met: doesn't use refund (it used: refund(order=42, amount=19.9))
       not met: judged: Says that the customer pays the postage (It says nothing about postage)
       answer: I've refunded your 19.90 dollars.
 
@@ -64,17 +64,32 @@ It needs a `message` and at least one thing to check. All of them must be met.
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
-| `message` | text | required | What to send to the agent |
+| `message` | text or list | required | What to send to the agent. A list is a [chat](#chats) |
 | `agent` | text | | Which one. Not needed if there is only one |
 | `name` | text | | What the report calls it. By default, the message |
 | `calls` | list or table | `[]` | Tools and agents that it must use. With arguments: `calls.refund = {order = 42}` |
-| `avoids` | list | `[]` | Tools and agents that it must not use |
+| `avoids` | list or table | `[]` | Tools and agents that it must not use. With arguments: not with these |
 | `contains` | list | `[]` | Texts that the answer must have, in upper or lower case |
 | `numbers` | list | `[]` | Numbers that the answer must have, also when written as 9,125.00 |
 | `rule` | text | | What a model checks. Put the facts in the rule, as it doesn't know what is true |
 | `results` | table | | Results for this test only |
 
 A misspelt tool is reported before anything runs. Otherwise a test with `avoids` would always pass.
+
+## Chats
+
+An agent that has made a refund must not make it again when you go on talking:
+
+```toml
+[[tests]]
+agent = "support"
+message = ["Order 42 arrived broken. Please refund it.", "Order 43 is broken too. Please refund it."]
+calls.refund = {order = 43}
+avoids.refund = {order = 42}
+```
+
+The messages are sent one after the other. The agent gets the same history as in a real chat. **All
+checks are for the last answer only.**
 
 ## Good to know
 
@@ -87,9 +102,12 @@ A misspelt tool is reported before anything runs. Otherwise a test with `avoids`
 - **Agents that are asked by others** really answer too, unless they have a result. `calls` sees what
   the tested agent uses, not what those use.
 - **Memories** are the real ones. Give `search_memory` a result to be independent of them.
-- **Not yet:** tests of a `workflow.py`, or of a chat with several messages.
+- **Not yet:** tests of a `workflow.py`.
 
 For agents that aren't in a config, use [`evaluate()`](evaluation.md) in Python. A model can also
 [write questions from your documents](tests-from-documents.md).
+
+Example: [`support`](../examples/support), an agent with four tests. Running them with Claude Opus 5.6
+cost about 30 cents.
 
 [Agent config](agent-config.md) · [All pages](README.md)

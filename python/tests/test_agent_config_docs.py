@@ -113,6 +113,9 @@ def test_the_complete_example(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     (config,) = blocks(section("Complete example"), "toml")
     (tools,) = blocks(section("Complete example"), "python")
+    example = Path(__file__).parent.parent / "examples/support"
+    assert config == (example / "agentcrux.toml").read_text(encoding="utf-8")
+    assert tools == (example / "tools.py").read_text(encoding="utf-8")
     # Something may listen for traces on this computer.
     text = f'observability.provider = "noop"\n{config}'
     (tmp_path / "agentcrux.toml").write_text(text, encoding="utf-8")
