@@ -1,39 +1,79 @@
 # agentcrux
 
-**Describe your AI agents in a file, and run them on your own computer.** You mark what is risky,
-and they ask you before they do it. If the program crashes halfway through a payment, they ask you what
-happened instead of simply paying again. Every model call, tool call, token and cost can be recorded,
-with no extra service to run.
+**AI agents that ask before they do something risky, and never quietly do it twice.**
+
+Describe an agent in a small file, and write what it can do as Python functions. It runs on your own
+computer, with a local model or a vendor's. If it crashes in the middle of a payment, it asks you what
+happened instead of paying again.
 
 > **Early version.** It works, but updates may change how things are used, so your code may need
 > small changes when you upgrade.
 
-## What it looks like
+## Start here
 
-This is `agentcrux.toml`:
+You need Python 3.11 or later and [Ollama](https://ollama.com), but no account or API key. To use
+Claude or another model instead, see [other models](#other-models).
+
+**1. Install agentcrux, and download a small model** (1.4 GB):
+
+```sh
+pip install "agentcrux[openai,dbos]"
+ollama pull qwen3:1.7b
+```
+
+**On a Mac** the first line often fails, as its Python is too old or doesn't allow it. Use
+[uv](https://docs.astral.sh/uv/getting-started/installation/) instead, which also gets the right Python
+for you:
+
+```sh
+brew install uv
+uv venv --python 3.14
+source .venv/bin/activate   # again in each new terminal
+uv pip install "agentcrux[openai,dbos]"
+```
+
+From then on, write `uv pip install` where this guide says `pip install`. uv works on Linux and Windows
+too: install it as its page says, and on Windows the third line is `.venv\Scripts\activate`.
+
+**2. Describe the agent** in a new folder, as `agentcrux.toml`:
 
 ```toml
 name = "support"
-model = "anthropic:claude-opus-5-6"
+model = "local"
 
-[tools.handbook]             # search the files in this folder
-provider = "documents"
-folder = "handbook"
+[models.local]           # free, on your own computer
+provider = "openai"      # Ollama speaks OpenAI's API
+model = "qwen3:1.7b"
+base_url = "http://localhost:11434/v1"
 
 [agents.support]
-instructions = "You help customers. Check the handbook before you refund something."
-tools = ["handbook", "find_order", "refund"]   # the last two are Python functions in tools.py
-approval = ["refund"]        # ask me first
+instructions = "You help customers. Look up the order first. Refund broken items in full."
+tools = ["find_order", "refund"]
+approval = ["refund"]    # ask me first
 ```
 
-Install it with what this example needs. If `pip` refuses, [use uv](#start-here):
+**3. Write what it can do**, as `tools.py` next to it. This refund is only pretend:
 
-```sh
-pip install "agentcrux[anthropic,dbos]"
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```python
+import time
+
+from agentcrux import tool
+
+
+@tool(repeatable=True)  # looking twice does no harm
+def find_order(order: int) -> str:
+    """Look up an order."""
+    return f"Order {order}: a lamp for 19.90 dollars, delivered yesterday"
+
+
+def refund(order: int, amount: float) -> str:
+    """Pay money back for an order."""
+    print("Paying...")
+    time.sleep(10)  # stands in for a slow payment
+    return "Refunded"
 ```
 
-Then `agentcrux run` starts a chat in the terminal:
+**4. Run `agentcrux run`** in that folder. A small model can take up to a minute to answer:
 
 ```text
 You: Order 42 arrived broken. Please refund it.
@@ -42,67 +82,84 @@ support wants to run refund:
   order: 42
   amount: 19.9
 Run it? [y]es, [n]o, [l]ater: y
-
-support: I've refunded the full 19.90 dollars for order 42. I'm sorry that it arrived broken.
+Paying...
 ```
 
-`agentcrux test` checks what your agents do, without paying or sending anything:
+**Check the amount before you say yes.** A small model sometimes gets it wrong, and this question is there
+to catch that. If it does, answer `n` and say what is wrong.
+
+**5. Now pull the plug.** While it says `Paying...`, close the terminal window. Then run `agentcrux run`
+again in the same folder:
+
+```text
+Going on with support-c2fb95: Order 42 arrived broken. Please refund it.
+
+refund was interrupted, and may have run already:
+  order: 42
+  amount: 19.9
+Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y
+What was the result? Refunded
+
+support: The refund for order 42 (lamp - $19.90) has been processed.
+```
+
+Nobody can know from here whether the money was sent, so it asks instead of guessing. `find_order` is
+marked `repeatable`, so it would simply run again.
+
+**6. Test it without paying anything.** Save this as `tests.toml`, and run `agentcrux test`:
 
 ```toml
 [results]
-refund = "Refunded"          # what the test uses instead of a real refund
+refund = "Refunded"      # used instead of a real refund
 
 [[tests]]
 message = "Order 42 arrived broken. Please refund it."
 calls.refund = {order = 42, amount = 19.9}
 ```
 
-**Try it:** [the whole example](https://github.com/ashlabx/agentcrux/tree/main/python/examples/support) ·
-[every setting](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-config.md) · [tests](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-tests.md). This part is
-experimental. You can also use everything from plain Python, as below.
+```text
+PASS  Order 42 arrived broken. Please refund it.
+```
 
-## What you can do with it
+**Next:** a [larger example](https://github.com/ashlabx/agentcrux/tree/main/python/examples/support) with a handbook, a second agent and more tests,
+[every setting](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-config.md), and [workflows](https://github.com/ashlabx/agentcrux/blob/main/python/docs/workflows.md) for fixed steps in
+Python. These parts are experimental.
 
-| | |
+### If it doesn't work
+
+| Message | What to do |
 | --- | --- |
-| [**Does my agent really answer from my files?**](https://github.com/ashlabx/agentcrux/blob/main/python/docs/use-cases/test-your-agent.md) | Test any agent on questions with proof, and catch made-up quotes |
-| [**Can I ask questions about my files without sending them anywhere?**](https://github.com/ashlabx/agentcrux/blob/main/python/docs/use-cases/private-assistant.md) | An assistant that runs entirely on your computer |
-| [**Which prompt or model is better, and what does it cost?**](https://github.com/ashlabx/agentcrux/blob/main/python/docs/use-cases/compare-models.md) | Two versions side by side, on the same questions |
+| `externally-managed-environment`, or `command not found: pip` | Install with uv, as in step 1 |
+| `No matching distribution found for agentcrux[openai]` | Your Python is older than 3.11. Install with uv, as in step 1 |
+| `No module named 'agentcrux'` | Run `source .venv/bin/activate` in this terminal |
+| `couldn't connect to http://localhost:11434` | Start the Ollama app, or run `ollama serve` |
+| `model 'qwen3:1.7b' not found` | Run `ollama pull qwen3:1.7b` |
+| `needs the 'openai' extra`, or another one | Install it as in step 1, with the parts in brackets |
+| `environment variable '...' is not set` | Set your API key, as below |
 
-Each page shows a real run, and where it falls short.
+### Other models
 
-## Start here
+Install the extra, and change the model in the file, or the `llm = ...` line in Python. The rest stays the
+same. Agents in a file always need `dbos` too, as in `agentcrux[anthropic,dbos]`.
 
-This agent runs entirely on your computer. You need Python 3.11 or later and
-[Ollama](https://ollama.com), but no account or API key.
+| Model | Install | In `agentcrux.toml` | In Python |
+| --- | --- | --- | --- |
+| Claude | `agentcrux[anthropic]` | `model = "anthropic:claude-opus-5-6"` | `LLMLayerConfig(provider="anthropic", model="claude-opus-5-6")` |
+| OpenAI | `agentcrux[openai]` | `model = "openai:..."` | `LLMLayerConfig(provider="openai", model="...")` |
+| Gemini | `agentcrux[gemini]` | `model = "gemini:..."` | `LLMLayerConfig(provider="gemini", model="...")` |
+| Amazon Bedrock | `agentcrux[bedrock]` | `model = "bedrock:..."` | `LLMLayerConfig(provider="bedrock", model="...")` |
 
-**1. Install agentcrux:**
-
-```sh
-pip install "agentcrux[openai]"   # Ollama speaks OpenAI's API
-```
-
-**On a Mac** that often fails, as its Python is too old or doesn't allow it. Use
-[uv](https://docs.astral.sh/uv/getting-started/installation/) instead, which also gets the right Python
-for you:
-
-```sh
-brew install uv
-uv venv --python 3.14
-source .venv/bin/activate   # again in each new terminal
-uv pip install "agentcrux[openai]"
-```
-
-From then on, write `uv pip install` where this guide says `pip install`. uv works on Linux and Windows
-too: install it as its page says, and on Windows the third line is `.venv\Scripts\activate`.
-
-Then download a small model (1.4 GB):
+These cost money, and need credentials. For Claude:
 
 ```sh
-ollama pull qwen3:1.7b
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
-**2. Save this as `first.py`:**
+For OpenAI, set `OPENAI_API_KEY`. The [models page](https://github.com/ashlabx/agentcrux/blob/main/python/docs/models.md) has the others.
+
+## Only Python, no files
+
+You can also use each part from your own program. Save this as `first.py`, and run `python first.py`:
 
 ```python
 from agentcrux import LLMLayerConfig, get_llm_provider, run_tools, tool
@@ -121,47 +178,28 @@ run = run_tools(llm, "Do I need an umbrella in Oslo?", [get_weather])
 print(run.text)
 ```
 
-**3. Run it** with `python first.py`. It can take up to a minute, and prints something like:
+It prints something like "Yes, it's 8 degrees and raining in Oslo, so take an umbrella."
 
-```text
-Yes, it's 8 degrees and raining in Oslo, so take an umbrella.
-```
+**Next:** [build an assistant](https://github.com/ashlabx/agentcrux/blob/main/python/docs/first-assistant.md) that answers from your own files, in about ten
+minutes.
 
-The model asked for `get_weather`, agentcrux ran it, and the model answered from the result.
+## Is it for you?
 
-**Next:** [build an assistant](https://github.com/ashlabx/agentcrux/blob/main/python/docs/first-assistant.md)
-that answers from your own files, in about ten minutes.
+**Yes, if** you want agents on your own computer that can do real things, such as paying, sending or
+deleting, while you keep control.
 
-### If it doesn't work
+**Probably not, if** you need user accounts, hosting or a visual builder, as it has none of these. For a
+large community and many ready-made connections, look at LangGraph or Pydantic AI.
 
-| Message | What to do |
+## Tried on real questions
+
+| | |
 | --- | --- |
-| `externally-managed-environment`, or `command not found: pip` | Install with uv, as in step 1 |
-| `No matching distribution found for agentcrux[openai]` | Your Python is older than 3.11. Install with uv, as in step 1 |
-| `No module named 'agentcrux'` | Run `source .venv/bin/activate` in this terminal |
-| `couldn't connect to http://localhost:11434` | Start the Ollama app, or run `ollama serve` |
-| `model 'qwen3:1.7b' not found` | Run `ollama pull qwen3:1.7b` |
-| `needs the 'openai' extra` | Install it as in step 1, with the part in brackets |
-| `environment variable '...' is not set` | Set your API key, as below |
+| [**Does my agent really answer from my files?**](https://github.com/ashlabx/agentcrux/blob/main/python/docs/use-cases/test-your-agent.md) | Test any agent on questions with proof, and catch made-up quotes |
+| [**Can I ask questions about my files without sending them anywhere?**](https://github.com/ashlabx/agentcrux/blob/main/python/docs/use-cases/private-assistant.md) | An assistant that runs entirely on your computer |
+| [**Which prompt or model is better, and what does it cost?**](https://github.com/ashlabx/agentcrux/blob/main/python/docs/use-cases/compare-models.md) | Two versions side by side, on the same questions |
 
-### Other models
-
-Install the extra, and change the `llm = ...` line. The rest stays the same.
-
-| Model | Install | Config |
-| --- | --- | --- |
-| Claude | `agentcrux[anthropic]` | `LLMLayerConfig(provider="anthropic", model="claude-opus-5-6")` |
-| OpenAI | `agentcrux[openai]` | `LLMLayerConfig(provider="openai", model="...")` |
-| Gemini | `agentcrux[gemini]` | `LLMLayerConfig(provider="gemini", model="...")` |
-| Amazon Bedrock | `agentcrux[bedrock]` | `LLMLayerConfig(provider="bedrock", model="...")` |
-
-These cost money, and need credentials. For Claude:
-
-```sh
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-```
-
-For OpenAI, set `OPENAI_API_KEY`. The [models page](https://github.com/ashlabx/agentcrux/blob/main/python/docs/models.md) has the others.
+Each page shows a real run, and where it falls short.
 
 ## Guide
 

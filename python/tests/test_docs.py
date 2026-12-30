@@ -80,7 +80,15 @@ def test_every_use_case_is_listed():
 @pytest.mark.parametrize("readme", [ROOT / "README.md", PYTHON / "README.md"])
 def test_the_first_program_matches_the_example(readme):
     example = read(PYTHON / "examples" / "quickstart.py")
-    assert blocks(readme, "python")[0] == example.split("\n\n", 1)[1]
+    assert blocks(readme, "python")[1] == example.split("\n\n", 1)[1]
+
+
+@pytest.mark.parametrize("readme", [ROOT / "README.md", PYTHON / "README.md"])
+def test_the_first_agent_matches_the_example(readme):
+    folder = PYTHON / "examples" / "first_agent"
+    files = [read(folder / name) for name in ("agentcrux.toml", "tests.toml")]
+    assert blocks(readme, "toml") == files
+    assert blocks(readme, "python")[0] == read(folder / "tools.py")
 
 
 def test_the_telemetry_page_matches_the_example():

@@ -1,0 +1,12 @@
+name = "support"
+model = "local"
+
+[models.local]           # free, on your own computer
+provider = "openai"      # Ollama speaks OpenAI's API
+model = "qwen3:1.7b"
+base_url = "http://localhost:11434/v1"
+
+[agents.support]
+instructions = "You help customers. Look up the order first. Refund broken items in full."
+tools = ["find_order", "refund"]
+approval = ["refund"]    # ask me first
