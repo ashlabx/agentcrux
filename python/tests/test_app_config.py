@@ -14,7 +14,7 @@ from agentcrux import ConfigError, ToolCall
 from agentcrux.app import App
 from agentcrux.app.config import AgentConfig
 from agentcrux.llm import MockLLMProvider
-from agentcrux.workflows import answer, open_questions
+from agentcrux.workflows import answer, chat_messages, open_questions
 
 SERVER = [sys.executable, str(Path(__file__).with_name("mcp_server.py"))]
 TOP = """
@@ -276,6 +276,9 @@ def test_an_agent_that_asks_another(make):
             while question.id in [q.id for q in open_questions(question.workflow_id)]:
                 time.sleep(0.05)
         assert run.get_result() == "All done."
+        record = chat_messages(run.workflow_id)[0].content
+    assert record.count('look(item="a"): "aaaaaaaaaa"') == 2  # what the helper did, and only that
+    assert "helper(" not in record
     last = app.agents.clerk.llm.requests[-1].messages
     assert [m.content for m in last if m.role == "tool"] == ["Found it."] * 2
     assert {request.messages[0].content for request in helper.requests} == {"tin", "gold"}

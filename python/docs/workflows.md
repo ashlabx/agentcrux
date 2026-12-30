@@ -93,6 +93,20 @@ run = client.enqueue({"queue_name": OFFER, "workflow_name": "handle_return"}, "4
 print(run.get_result())
 ```
 
+For a chat, send what came before with each message, if the workflow has a `history` parameter:
+
+```python
+from agentcrux.workflows import chat_messages
+
+history = chat_messages(run.workflow_id, client=client)
+run = client.enqueue({"queue_name": OFFER, "workflow_name": "handle_return"}, "And 43?", history)
+history += chat_messages(run.workflow_id, client=client)  # once it has finished
+```
+
+**Don't send only the texts.** `chat_messages()` adds a record of what was really done, such as
+`refund(order=42): "Refunded"`. Without it, an agent may think that nothing was, and do it again.
+The record is also there if a run failed or isn't finished.
+
 ## Good to know
 
 - **Call `agent_step()` from the workflow itself**, not from inside a step.

@@ -28,6 +28,7 @@ except ImportError as exc:
     ) from exc
 
 from .questions import Question, answer, open_questions
+from .record import chat_messages
 from .serving import OFFER, offer, serve
 from .steps import MARK, AgentResult, agent_step, run_once
 
@@ -40,6 +41,7 @@ __all__ = [
     "Question",
     "agent_step",
     "answer",
+    "chat_messages",
     "offer",
     "open_questions",
     "run_once",
