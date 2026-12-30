@@ -1,8 +1,7 @@
-"""The agentcrux command: run agents, and test them on questions from your own files."""
+"""agentcrux draft, review and check"""
 
 import argparse
 import importlib.util
-import io
 import json
 import os
 import sys
@@ -10,9 +9,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .config import LLMLayerConfig
-from .errors import AgentCruxError, ConfigError, MissingDependencyError
-from .evaluation import (
+from ..config import LLMLayerConfig
+from ..errors import ConfigError
+from ..evaluation import (
     Case,
     DraftedCases,
     LLMJudgeProvider,
@@ -20,64 +19,10 @@ from .evaluation import (
     evaluate,
     quotes_from,
 )
-from .llm import LLMProvider, get_llm_provider
+from ..llm import LLMProvider, get_llm_provider
 
 
-def main(arguments: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="agentcrux", description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-
-    run = commands.add_parser("run", help="chat with the agents of an agentcrux.toml")
-    run.add_argument("folder", nargs="?", default=".")
-
-    draft = commands.add_parser("draft", help="have a model write test questions from files")
-    draft.add_argument("docs", help="a file or folder")
-    draft.add_argument("--model", required=True, help="such as anthropic:claude-opus-5-6")
-    draft.add_argument("--base-url", help="for a local model, such as http://localhost:11434/v1")
-    draft.add_argument("--count", type=int, default=10)
-    draft.add_argument("--tests", default="tests.json", help="where to keep them")
-
-    review = commands.add_parser("review", help="approve the questions one by one")
-    review.add_argument("--tests", default="tests.json")
-
-    check = commands.add_parser("check", help="ask an agent the approved questions")
-    check.add_argument("agent", help="a function that answers a question, such as my_agent.py:ask")
-    check.add_argument("--tests", default="tests.json")
-    check.add_argument("--docs", help="the files that answers must quote, if they have moved")
-    check.add_argument("--no-quotes", action="store_true", help="answers needn't quote the files")
-    check.add_argument(
-        "--judge", metavar="MODEL", help="judges explanations, such as anthropic:claude-haiku-5-5"
-    )
-    check.add_argument("--base-url", help="where the judge runs, if it is a local model")
-
-    options = parser.parse_args(arguments)
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(errors="replace")  # Windows can't always show every character
-    try:
-        return {"run": _run, "draft": _draft, "review": _review, "check": _check}[options.command](
-            options
-        )
-    except (AgentCruxError, OSError) as exc:
-        print(f"agentcrux: {exc}", file=sys.stderr)
-        return 2
-
-
-def _run(options: argparse.Namespace) -> int:
-    try:
-        from .app import load_app
-    except ImportError as exc:
-        raise MissingDependencyError(
-            "agentcrux run needs the 'dbos' extra: pip install \"agentcrux[dbos]\""
-        ) from exc
-    app = load_app(options.folder)
-    # Without a terminal, such as in the background, only other programs can send something.
-    app.chat() if sys.stdin.isatty() else app.serve()
-    sys.stdout.flush()
-    # A run that waits for a person has a thread that never ends. It is all on record.
-    os._exit(0)
-
-
-def _draft(options: argparse.Namespace) -> int:
+def draft_tests(options: argparse.Namespace) -> int:
     file = Path(options.tests)
     if file.exists():
         raise ConfigError(f"{file} already exists; choose another name with --tests")
@@ -99,7 +44,7 @@ def _draft(options: argparse.Namespace) -> int:
     return 0
 
 
-def _review(options: argparse.Namespace) -> int:
+def review_tests(options: argparse.Namespace) -> int:
     file = Path(options.tests)
     found = _load(file)
     left = [case for case in found.cases if not case.approved]
@@ -126,7 +71,7 @@ def _review(options: argparse.Namespace) -> int:
     return 0
 
 
-def _check(options: argparse.Namespace) -> int:
+def check_agent(options: argparse.Namespace) -> int:
     found = _load(Path(options.tests))
     found.cases = [case for case in found.cases if case.approved]
     if not found.cases:

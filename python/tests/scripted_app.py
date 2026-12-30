@@ -7,7 +7,7 @@ import signal
 import sys
 import time
 
-import agentcrux.app
+import agentcrux.app.program
 from agentcrux import ToolCall
 from agentcrux.cli import main
 from agentcrux.llm import MockLLMProvider
@@ -88,7 +88,7 @@ class Script(MockLLMProvider):
 if __name__ == "__main__":
     # A program that a shell started in the background ignores Ctrl-C otherwise.
     signal.signal(signal.SIGINT, signal.default_int_handler)
-    agentcrux.app.get_llm_provider = lambda config, **telemetry: Script(
+    agentcrux.app.program.get_llm_provider = lambda config, **telemetry: Script(
         config.model_copy(update={"provider": "mock"}), **telemetry
     )
     sys.exit(main(["run", *sys.argv[1:]]))

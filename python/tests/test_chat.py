@@ -14,9 +14,9 @@ from test_app import folder, lambda_named  # noqa: F401
 from agentcrux import ToolCall
 from agentcrux.app import App, run_once
 from agentcrux.cli import main
+from agentcrux.cli.chat import chat
 from agentcrux.config import LLMLayerConfig
 from agentcrux.llm import MockLLMProvider
-from agentcrux.terminal import chat
 
 
 @pytest.fixture
@@ -47,6 +47,11 @@ def clerk(*replies):
     return app
 
 
+def talk(app):
+    with app:
+        chat(*app.offered())
+
+
 def pay(amount=5):
     return ToolCall(id=f"pay{amount}", name="pay", arguments={"amount": amount})
 
@@ -54,7 +59,7 @@ def pay(amount=5):
 def test_a_chat_with_an_approval(folder, typed, capsys):
     app = clerk([pay()], "Paid 5.", "You are welcome.")
     typed("Pay 5", "what?", "yes", "", "Thanks")
-    app.chat()
+    talk(app)
     out = capsys.readouterr().out
     assert "clerk: Ask the clerk." in out
     assert "clerk wants to run pay:\n  amount: 5.0\n" in out
@@ -69,7 +74,7 @@ def test_a_chat_with_an_approval(folder, typed, capsys):
 def test_saying_no(folder, typed, capsys, why, told):
     app = clerk([pay()], "Not paid.")
     typed("Pay 5", "n", why)
-    app.chat()
+    talk(app)
     assert "clerk: Not paid." in capsys.readouterr().out
     assert told in app.agents["clerk"].llm.requests[-1].messages[-1].content
 
@@ -112,7 +117,7 @@ def test_a_step_that_was_interrupted(folder, typed, capsys, replies, result, tim
         db.execute("UPDATE workflow_status SET status = 'PENDING', output = NULL")
         db.execute("DELETE FROM operation_outputs WHERE function_name = 'send'")
     typed(*replies)
-    app.chat()
+    talk(app)
     out = capsys.readouterr().out
     assert 'send was interrupted, and may have run already:\n  text: "hi"' in out
     assert result in out and len(sent) == times
@@ -123,7 +128,7 @@ def test_choosing_a_workflow(folder, typed, capsys):
     for name in ("double", "broken"):
         app.workflow(lambda_named(name))
     typed("3", "1", "x")
-    app.chat()
+    talk(app)
     out = capsys.readouterr().out
     assert "1. double\n2. broken\n" in out and out.count("Which one?") == 2
 
@@ -136,7 +141,7 @@ def test_a_run_that_fails_does_not_end_the_chat(folder, typed, capsys):
         return {"number": int(text)}
 
     typed("x", "7")
-    app.chat()
+    talk(app)
     out = capsys.readouterr().out
     assert "number failed: invalid literal" in out and 'number: {"number": 7}' in out
 
@@ -145,7 +150,7 @@ def test_a_model_can_not_hide_what_it_asks_for(folder, typed, capsys):
     """Codes for the terminal could wipe out the real arguments, and show others."""
     hidden = ToolCall(id="1", name="pay", arguments={"amount\x1b[2K": "\x1b[1A\r5\n\x9b1A\u202e"})
     typed("Pay", "n", "")
-    clerk([hidden], "Not paid.").chat()
+    talk(clerk([hidden], "Not paid."))
     out = capsys.readouterr().out
     assert not {"\x1b", "\x9b", "\r", "\u202e"} & set(out)
 
@@ -160,7 +165,7 @@ def test_only_a_terminal_can_chat(folder, monkeypatch):
         raise Stop
 
     monkeypatch.setattr("os._exit", stop)
-    monkeypatch.setattr(App, "chat", lambda self: called.append("chat"))
+    monkeypatch.setattr("agentcrux.cli.chat.chat", lambda *workflows: called.append("chat"))
     monkeypatch.setattr(App, "serve", lambda self: called.append("serve"))
     for terminal in (True, False):
         monkeypatch.setattr(sys.stdin, "isatty", lambda terminal=terminal: terminal, raising=False)

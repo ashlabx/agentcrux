@@ -1,88 +1,26 @@
-"""A program of agents that is described in a file, agentcrux.toml.
+"""The agents of a config, and everything that they need to run."""
 
-    name = "expenses"
-    model = "anthropic:claude-opus-5-6"
-
-    [agents.expense_agent]
-    about = "Send an expense, such as: Taxi from the airport, 48 dollars."
-    instructions = "You handle expenses. Read the policy first."
-    tools = ["read_policy", "pay_back"]
-    approval = ["pay_back"]
-
-The tools are functions in tools.py, next to it. `agentcrux run` starts the program, and you
-chat with the agent in the terminal. For more than one step, write a workflow.py:
-
-    app = App.from_config()
-
-    @app.workflow
-    def handle_expense(expense, history=()):
-        return app.agents.expense_agent(expense, history)
-
-Needs the `dbos` extra. With the `otel` extra, it sends traces to a viewer on this computer.
-"""
-
-import copy
-import importlib
-import inspect
 import os
 import re
-import sys
-import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, TypeVar, cast, overload
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from dbos import DBOS
+from pydantic import BaseModel
 
-from .config import ConversationsLayerConfig, LLMLayerConfig, ObservabilityLayerConfig
-from .conversations import get_conversation_provider
-from .dbos import DBOS, AgentResult, agent_step, run_once, serve
-from .errors import ConfigError, MissingDependencyError
-from .llm import LLMProvider, Message, get_llm_provider
-from .observability import ObservabilityProvider, get_observability_provider
-from .terminal import chat
-from .tools import ToolProvider
-from .tools.function_tool import FunctionTool
+from ..config import ConversationsLayerConfig, LLMLayerConfig, ObservabilityLayerConfig
+from ..conversations import get_conversation_provider
+from ..errors import ConfigError, MissingDependencyError
+from ..llm import LLMProvider, Message, get_llm_provider
+from ..observability import ObservabilityProvider, get_observability_provider
+from ..tools.function_tool import FunctionTool
+from ..workflows import AgentResult, agent_step, serve
+from .config import FILE, AgentConfig, AppConfig, read_config
+from .loading import choose_tools, load_module
 
-__all__ = ["AgentConfig", "App", "AppConfig", "run_once"]
-
-FILE = "agentcrux.toml"
 F = TypeVar("F", bound=Callable[..., Any])
 M = TypeVar("M", bound=BaseModel)
-
-
-class AgentConfig(BaseModel):
-    """One agent."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    instructions: str
-    about: str = ""
-    """What to send it. This is shown before a chat."""
-    model: str | None = None
-    """By default, the model of the app."""
-    tools: list[str] = Field(default_factory=list)
-    """Names of functions in tools.py."""
-    approval: list[str] = Field(default_factory=list)
-    """Which of the tools must wait for a person. Tools that say so in the code always do."""
-    max_rounds: int = 10
-    """How often it may call its model for one task."""
-
-
-class AppConfig(BaseModel):
-    """What agentcrux.toml may contain."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str | None = None
-    """By default, the name of the folder."""
-    model: str
-    """Such as anthropic:claude-opus-5-6, or a name from `models`."""
-    models: dict[str, LLMLayerConfig] = Field(default_factory=dict)
-    """Models with settings, such as prices, by names of your own."""
-    agents: dict[str, AgentConfig]
-    observability: ObservabilityLayerConfig | None = None
-    """By default, traces go to this computer's port 4318 while something listens there."""
 
 
 class Agent:
@@ -163,22 +101,14 @@ class App:
         self.agents = _Agents()
         for name, agent in config.agents.items():
             llm = self._llm(os.environ.get("AGENTCRUX_MODEL") or agent.model or config.model)
-            found = _choose(name, agent, tools or {})
+            found = choose_tools(name, agent, tools or {})
             self.agents[name] = Agent(name, agent, llm, found, self)
 
     @classmethod
     def from_config(cls, file: str | Path = FILE) -> "App":
         """Read the config, and the functions in tools.py next to it."""
         file = Path(file).absolute()
-        if not file.is_file():
-            raise ConfigError(f"there is no {file.name} in {file.parent}")
-        try:
-            config = AppConfig(**tomllib.loads(file.read_text(encoding="utf-8")))
-        except tomllib.TOMLDecodeError as exc:
-            raise ConfigError(f"{file.name}: {exc}") from exc
-        except ValidationError as exc:
-            problems = [f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()]
-            raise ConfigError(f"{file.name}: {'; '.join(problems)}") from exc
+        config = read_config(file)
         tools = {}
         if (file.parent / "tools.py").is_file():
             tools = vars(load_module("tools", file.parent))
@@ -264,17 +194,13 @@ class App:
     def __exit__(self, *error: object) -> None:
         self.stop()
 
-    def chat(self) -> None:
-        """Talk to a workflow in the terminal, until Ctrl-C. Without workflows, to an agent."""
-        with self:
-            chat(*self._offered())
-
     def serve(self) -> None:
-        """Run what other programs ask for, until Ctrl-C, as offer() in agentcrux.dbos says."""
+        """Run what other programs ask for, until Ctrl-C, as offer() in agentcrux.workflows says."""
         with self:
-            serve(*self._offered())
+            serve(*self.offered())
 
-    def _offered(self) -> list[Callable[..., Any]]:
+    def offered(self) -> list[Callable[..., Any]]:
+        """What to talk to: its workflows, or else one for each agent."""
         return self.workflows or [agent.workflow for agent in self.agents.values()]
 
     def _llm(self, name: str) -> LLMProvider:
@@ -302,35 +228,6 @@ class App:
             )
         except MissingDependencyError:
             return get_observability_provider()
-
-
-def _choose(agent: str, config: AgentConfig, tools: Mapping[str, Any]) -> list[Any]:
-    """The tools that an agent's config names."""
-    if extra := set(config.approval) - set(config.tools):
-        raise ConfigError(f"agents.{agent}.approval: not among its tools: {', '.join(extra)}")
-    chosen = []
-    for name in config.tools:
-        found = tools.get(name)
-        if isinstance(found, ToolProvider) and name not in config.approval:
-            chosen.append(found)
-            continue
-        if not isinstance(found, FunctionTool) and not inspect.isfunction(found):
-            raise ConfigError(f"agents.{agent}.tools: there is no function {name!r} in tools.py")
-        one = copy.copy(found) if isinstance(found, FunctionTool) else FunctionTool(found)
-        one.needs_approval = one.needs_approval or name in config.approval
-        chosen.append(one)
-    return chosen
-
-
-def load_module(name: str, folder: Path) -> Any:
-    """Import a file of the program's folder. It can import the others there."""
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
-    old = sys.modules.get(name)
-    if old is not None and Path(getattr(old, "__file__", None) or ".").parent != folder:
-        del sys.modules[name]  # another one that happens to have this name
-    importlib.invalidate_caches()
-    return importlib.import_module(name)
 
 
 def load_app(folder: str | Path = ".") -> App:

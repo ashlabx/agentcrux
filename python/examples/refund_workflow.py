@@ -15,8 +15,8 @@ import time
 from dbos import DBOS, SetWorkflowID
 
 from agentcrux import RUN_AGAIN, Respond, ToolCall, get_conversation_provider, tool
-from agentcrux.dbos import agent_step, answer, open_questions, run_once
 from agentcrux.llm import MockLLMProvider
+from agentcrux.workflows import agent_step, answer, open_questions, run_once
 
 DBOS(
     config={

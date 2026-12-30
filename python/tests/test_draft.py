@@ -98,7 +98,7 @@ def test_the_command_says_what_was_not_checked(docs, tmp_path, monkeypatch, caps
     assert "NOT CHECKED  Why so long?" in shown
 
     llm = MockLLMProvider(replies=[{"reason": "It does", "passed": True}])
-    monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
+    monkeypatch.setattr("agentcrux.cli.evaluate.get_llm_provider", lambda config: llm)
     assert main(["check", "bot.py:ask", "--no-quotes", "--judge", "mock"]) == 0
     assert "2 of 2 passed" in capsys.readouterr().out
 
@@ -176,7 +176,7 @@ def test_the_command(docs, tmp_path, monkeypatch, capsys):
         {"answers": ["14", "14"]},
     ]
     llm = MockLLMProvider(replies=replies)
-    monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
+    monkeypatch.setattr("agentcrux.cli.evaluate.get_llm_provider", lambda config: llm)
     assert main(["draft", "docs", "--model", "mock"]) == 0
     assert "1 can be answered without the files" in capsys.readouterr().out
     assert main(["draft", "docs", "--model", "mock"]) == 2  # doesn't overwrite
@@ -240,7 +240,7 @@ def test_the_files_are_found_from_another_folder(docs, tmp_path, monkeypatch):
     (tmp_path / "kept").mkdir()
     replies = [{"cases": [case()]}, {"answers": []}, {"answers": ["14"]}]
     llm = MockLLMProvider(replies=replies)
-    monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
+    monkeypatch.setattr("agentcrux.cli.evaluate.get_llm_provider", lambda config: llm)
     file = tmp_path / "kept" / "tests.json"
     assert main(["draft", str(docs), "--model", "mock", "--tests", str(file)]) == 0
     found = DraftedCases.model_validate_json(file.read_text("utf-8"))
@@ -334,7 +334,7 @@ def test_the_example_runs():
 def test_the_command_says_why_nothing_is_left(docs, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     llm = MockLLMProvider(replies=[{"cases": [case(quote="They take 15 days")]}])
-    monkeypatch.setattr("agentcrux.cli.get_llm_provider", lambda config: llm)
+    monkeypatch.setattr("agentcrux.cli.evaluate.get_llm_provider", lambda config: llm)
     assert main(["draft", "docs", "--model", "mock"]) == 1
     shown = capsys.readouterr().out
     assert "thrown out: How long?" in shown and "stronger model" in shown

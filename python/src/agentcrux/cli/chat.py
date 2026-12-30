@@ -1,4 +1,4 @@
-"""Talk to workflows in the terminal, as `agentcrux run` does. Needs the `dbos` extra."""
+"""Talking to workflows in the terminal."""
 
 import json
 import secrets
@@ -6,11 +6,11 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from dbos import SetWorkflowID
+from dbos import DBOS, SetWorkflowID
 
-from .dbos import DBOS, OFFER, Question, answer, offer, open_questions
-from .llm import Message
-from .tools import LATER, RUN_AGAIN, Decision, Reject, Respond
+from ..llm import Message
+from ..tools import LATER, RUN_AGAIN, Decision, Reject, Respond
+from ..workflows import OFFER, Question, answer, offer, open_questions
 
 __all__ = ["chat"]
 

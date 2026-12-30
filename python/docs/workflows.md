@@ -15,7 +15,7 @@ pip install "agentcrux[dbos]"
 from dbos import DBOS
 
 from agentcrux import get_conversation_provider
-from agentcrux.dbos import agent_step, run_once
+from agentcrux.workflows import agent_step, run_once
 
 DBOS(config={"name": "refunds", "system_database_url": "sqlite:///workflows.db"})
 chats = get_conversation_provider()
@@ -63,7 +63,7 @@ Either way, this shows what is waiting, and answers it:
 
 ```python
 from agentcrux import RUN_AGAIN, Respond
-from agentcrux.dbos import answer, open_questions
+from agentcrux.workflows import answer, open_questions
 
 for question in open_questions():
     print(question.workflow_id, question.asker, question.call)
@@ -86,7 +86,7 @@ page. Call it after `DBOS.launch()`. The workflow gets the message as its first 
 earlier messages as `history`, if it has such a parameter. The other program does this:
 
 ```python
-from agentcrux.dbos import OFFER, DBOSClient
+from agentcrux.workflows import OFFER, DBOSClient
 
 client = DBOSClient(system_database_url="sqlite:///workflows.db")
 run = client.enqueue({"queue_name": OFFER, "workflow_name": "handle_return"}, "42")

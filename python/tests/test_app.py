@@ -18,8 +18,8 @@ from pydantic import BaseModel
 from agentcrux import AgentCruxError, ConfigError, Message, ToolBlocked
 from agentcrux.app import App, load_app, run_once
 from agentcrux.cli import main
-from agentcrux.dbos import OFFER, answer, open_questions
 from agentcrux.tools import Edit, Reject, Respond
+from agentcrux.workflows import OFFER, answer, open_questions
 
 HERE = Path(__file__).parent
 QUIET = '\n[observability]\nprovider = "noop"\n'  # something may listen on this computer
@@ -174,7 +174,7 @@ def lambda_named(name):
 
 def test_without_a_workflow_the_agents_are_offered(folder, monkeypatch):
     offered = []
-    monkeypatch.setattr("agentcrux.app.serve", lambda *workflows: offered.extend(workflows))
+    monkeypatch.setattr("agentcrux.app.program.serve", lambda *workflows: offered.extend(workflows))
     load_app(folder).serve()
     assert [(w.dbos_function_name, w.__doc__) for w in offered] == [
         ("clerk", "Ask the clerk."),

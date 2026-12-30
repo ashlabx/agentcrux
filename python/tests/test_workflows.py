@@ -1,6 +1,7 @@
 """Agents in DBOS workflows. The kill test runs workflow_app.py, and really kills it."""
 
 import contextlib
+import importlib
 import pickle
 import signal
 import subprocess
@@ -36,10 +37,19 @@ from agentcrux import (
     run_tools,
     tool,
 )
-from agentcrux.dbos import MARK, OFFER, agent_step, answer, offer, open_questions, run_once, serve
 from agentcrux.llm import MockLLMProvider
 from agentcrux.metrics import InMemoryMetricsProvider
 from agentcrux.observability.otel_provider import OtelObservabilityProvider
+from agentcrux.workflows import (
+    MARK,
+    OFFER,
+    agent_step,
+    answer,
+    offer,
+    open_questions,
+    run_once,
+    serve,
+)
 
 APP = Path(__file__).with_name("workflow_app.py")
 
@@ -523,7 +533,7 @@ def test_serving_until_ctrl_c(start, monkeypatch, capsys):
         offer(*workflows)
         threading.Timer(0.5, signal.raise_signal, [signal.SIGINT]).start()
 
-    monkeypatch.setattr("agentcrux.dbos.offer", offer_and_interrupt)
+    monkeypatch.setattr("agentcrux.workflows.serving.offer", offer_and_interrupt)
     # A shell lets programs that it starts in the background ignore Ctrl-C.
     before = signal.signal(signal.SIGINT, signal.default_int_handler)
     try:
@@ -563,7 +573,7 @@ DBOS.destroy()
             text=True,
             check=True,
         ).stdout
-        for name, line in (("a", ""), ("b", "import agentcrux.dbos"))
+        for name, line in (("a", ""), ("b", "import agentcrux.workflows"))
     }
     assert len(versions) == 1 and versions != {""}
 
@@ -572,8 +582,14 @@ def test_without_the_extra():
     code = (
         "import sys; sys.modules['dbos'] = None\n"
         "import agentcrux as a\n"
-        "try: import agentcrux.dbos\n"
+        "try: import agentcrux.workflows\n"
         "except a.MissingDependencyError as e: print(e)\n"
     )
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert 'pip install "agentcrux[dbos]"' in result.stdout, result.stderr
+
+
+def test_the_old_name_still_works():
+    with pytest.warns(DeprecationWarning, match="agentcrux.workflows"):
+        old = importlib.import_module("agentcrux.dbos")
+    assert old.agent_step is agent_step
