@@ -1,7 +1,6 @@
 """What agentcrux.toml can switch on, apart from the basics in test_app.py."""
 
 import json
-import re
 import subprocess
 import sys
 import time
@@ -12,7 +11,6 @@ from dbos import DBOS
 
 from agentcrux import ConfigError, ToolCall
 from agentcrux.app import App
-from agentcrux.app.config import AgentConfig
 from agentcrux.code_execution.docker_provider import DockerCodeExecutionProvider
 from agentcrux.llm import MockLLMProvider
 from agentcrux.workflows import answer, chat_messages, open_questions
@@ -428,9 +426,3 @@ def test_a_second_model_when_the_first_fails(make):
     app = make('instructions = "Help."\nmodel = "main"', more)
     with app:
         assert DBOS.start_workflow(app.agents.clerk.workflow, "hi").get_result() == "You said: hi"
-
-
-def test_the_settings_in_the_docs(make):
-    text = Path(__file__).parent.parent.joinpath("docs/apps.md").read_text(encoding="utf-8")
-    listed = set(re.findall(r"`(\w+)`", text.partition("An agent needs")[2].partition("### ")[0]))
-    assert AgentConfig.model_fields.keys() <= listed

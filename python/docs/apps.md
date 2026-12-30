@@ -115,23 +115,8 @@ Examples:
 | `[context]` | [Shorten long conversations](#long-conversations) |
 | `[metrics]`, `[observability]` | Where to send totals and traces, as in [Telemetry](telemetry.md) |
 
-An agent needs `instructions` or `instructions_file`. The rest is up to you:
-
-| Setting | Meaning |
-| --- | --- |
-| `instructions_file` | A text file with the instructions, such as `"writer.md"` |
-| `about` | What to send it. This is shown before a chat |
-| `model` | If it shouldn't use the one for all agents |
-| `tools` | Functions in `tools.py`, and names from `[tools]` |
-| `agents` | [Other agents](#agents-that-ask-each-other) that it may give tasks to |
-| `approval` | Which of those functions must wait for a person |
-| `output` | A pydantic model in `tools.py`. The agent then answers with one, instead of with text |
-| `before`, `after` | Functions in `tools.py` that run [around each tool](#checks-around-each-tool) |
-| `max_rounds` | How often it may call its model for one task. By default, 10 |
-| `timeout` | Seconds that each tool may take. By default, 60 |
-| `max_result_chars` | Longer results of tools are shortened. By default, 50,000 |
-| `parallel` | `false` runs its tools one after the other |
-| `record_content` | `true` also puts what goes into tools, and what comes out, into telemetry |
+An agent needs `instructions` or `instructions_file`. **[Agent config](agent-config.md)** lists all
+other settings with their defaults, and has a complete example.
 
 - **Another model for a while:** set `AGENTCRUX_MODEL`, such as to `fast`. All agents then use it.
 - **Keys** don't belong in this file. They come from the environment.

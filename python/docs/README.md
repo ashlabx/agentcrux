@@ -27,6 +27,7 @@ New here? [Run your first agent](../README.md#start-here), then build an assista
 - [Teams](teams.md): agents that help each other, also on other computers
 - [Programs from a config](apps.md): describe your agents in a file, and chat with them in the terminal
   (experimental)
+- [Agent config](agent-config.md): every setting of `agentcrux.toml`, with its default (experimental)
 - [Workflows](workflows.md): several steps that survive a crash, with agents among them (experimental)
 - [Code execution](code-execution.md): let a model run Python in a Docker sandbox
 - [How it is built](design.md): all layers and providers, and your own code before and after each call
