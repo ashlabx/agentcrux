@@ -255,7 +255,11 @@ class Program:
         with self.output.open("a") as output:
             command = [sys.executable, str(HERE / "scripted_app.py"), str(self.folder)]
             self.process = subprocess.Popen(
-                command, env=env, stdout=output, stderr=subprocess.STDOUT
+                command,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.STDOUT,
             )
         self.until(lambda: self.said().count("Ready to run") > ready)
         if self.client is None:

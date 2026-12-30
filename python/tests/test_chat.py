@@ -5,6 +5,7 @@
 import contextlib
 import logging
 import sqlite3
+import subprocess
 import sys
 
 import pytest
@@ -168,7 +169,15 @@ def test_only_a_terminal_can_chat(folder, monkeypatch):
     monkeypatch.setattr("agentcrux.cli.chat.chat", lambda *workflows: called.append("chat"))
     monkeypatch.setattr(App, "serve", lambda self: called.append("serve"))
     for terminal in (True, False):
-        monkeypatch.setattr(sys.stdin, "isatty", lambda terminal=terminal: terminal, raising=False)
+        monkeypatch.setattr("agentcrux.cli.run.has_terminal", lambda found=terminal: found)
         with pytest.raises(Stop):
             main(["run", str(folder)])
     assert called == ["chat", "serve"]
+
+
+def test_a_program_in_the_background_has_no_terminal():
+    """On Windows, its input says that it is one."""
+    code = "from agentcrux.cli.run import has_terminal; print(has_terminal())"
+    command = [sys.executable, "-c", code]
+    done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    assert done.stdout.strip() == "False", done.stderr

@@ -7,6 +7,20 @@ import sys
 from ..errors import MissingDependencyError
 
 
+def has_terminal() -> bool:
+    """Whether a person can type something."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    # There, NUL counts as a terminal too, which is what a program in the background gets.
+    import ctypes
+    import msvcrt
+
+    handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(ctypes.c_ulong())))
+
+
 def run_app(options: argparse.Namespace) -> int:
     try:
         from ..app import load_app
@@ -17,7 +31,7 @@ def run_app(options: argparse.Namespace) -> int:
         ) from exc
     app = load_app(options.folder)
     # Without a terminal, such as in the background, only other programs can send something.
-    if sys.stdin.isatty():
+    if has_terminal():
         with app:
             chat(*app.offered())
     else:
