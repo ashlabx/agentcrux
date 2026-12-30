@@ -50,6 +50,7 @@ expense_agent: Send an expense, such as: Taxi from the airport, 48 dollars.
 Press Ctrl-C to stop.
 
 You: Taxi from the airport, 48 dollars
+[read_policy]
 
 expense_agent wants to run pay_back:
   amount: 48.0
@@ -58,6 +59,9 @@ Run it? [y]es, [n]o, [l]ater: y
 
 expense_agent: Your taxi for 48 dollars is within the limit, and has been paid back.
 ```
+
+The answer appears while it is written, and `[read_policy]` shows that a tool runs. For your own web page,
+see [Showing what it does](workflows.md#showing-what-it-does).
 
 If the program stops halfway, start it again. It goes on where it was. If a tool may have run
 already, it asks you what happened, unless the tool is marked `@tool(repeatable=True)`.

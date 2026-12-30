@@ -78,6 +78,7 @@ class Agent:
             output_schema=schema,
             name=self.name,
             chats=self._app.chats,
+            stream=True,
             **self.options(),
         )
 

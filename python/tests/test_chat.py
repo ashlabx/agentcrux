@@ -11,13 +11,13 @@ import pytest
 from dbos import DBOS
 from test_app import folder, lambda_named  # noqa: F401
 
-from agentcrux import ConfigError, ToolCall
+from agentcrux import ConfigError, LLMUnavailableError, ToolCall
 from agentcrux.app import App, run_once
 from agentcrux.cli import main
 from agentcrux.cli.chat import chat
 from agentcrux.config import LLMLayerConfig
-from agentcrux.llm import MockLLMProvider
-from agentcrux.workflows import DBOSClient, chat_messages
+from agentcrux.llm import MockLLMProvider, StreamEvent
+from agentcrux.workflows import DBOSClient, chat_messages, streaming
 
 
 @pytest.fixture
@@ -71,6 +71,41 @@ def test_a_chat_with_an_approval(folder, typed, capsys):
     # Without this it might think that nothing was paid, and do it again.
     assert first.startswith("Pay 5\n\n[Added by the program, not by the user.")
     assert first.endswith('- pay(amount=5): "paid"]')
+
+
+def test_what_an_agent_does_is_shown_once(folder, typed, capsys, monkeypatch):
+    monkeypatch.setattr(streaming, "_WRITE_EVERY", 0)
+    app = clerk([pay()], "Paid 5.")
+    llm = app.agents["clerk"].llm
+    whole, tries = llm._stream, []
+
+    def stream(request):
+        tries.append(1)
+        if len(tries) == 2:
+            yield StreamEvent(text="Pai")
+            raise LLMUnavailableError("lost")
+        yield from whole(request)
+
+    monkeypatch.setattr(llm, "_stream", stream)
+    typed("Pay 5", "y")
+    talk(app)
+    out = capsys.readouterr().out
+    assert "\n[pay]\n" in out
+    assert "\nclerk: Pai [cut off, and starts again]\n\nclerk: Paid 5.\n" in out
+    assert out.count("Paid 5.") == 1
+
+
+def test_a_workflow_shows_only_its_result(folder, typed, capsys):
+    app = clerk("From the clerk.")
+
+    @app.workflow
+    def ask(text):
+        return app.agents["clerk"](text).upper()
+
+    typed("Hello")
+    talk(app)
+    out = capsys.readouterr().out
+    assert "ask: FROM THE CLERK." in out and "From the clerk." not in out
 
 
 @pytest.mark.parametrize(("why", "told"), [("Too much", "Too much"), ("", "declined")])

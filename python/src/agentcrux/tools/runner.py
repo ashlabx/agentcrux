@@ -191,7 +191,7 @@ def _split(tools: Tools) -> list[ToolProvider]:
     return [*providers, LocalToolProvider(functions)] if functions else providers
 
 
-def _to_text(output: Any) -> str:
+def to_text(output: Any) -> str:
     if isinstance(output, str):
         return output
     try:
@@ -616,14 +616,14 @@ class Runner:
         result = step.result
         if self.after and step.passed_before:
             result = (yield self.after(step.call, result)) or result
-        text = _to_text(result.output)
+        text = to_text(result.output)
         if len(text) > self.max_result_chars:
             text = (
                 f"{text[: self.max_result_chars]}\n"
                 f"[Shortened: the first {self.max_result_chars} of {len(text)} characters.]"
             )
         if step.edited:
-            changes = _to_text(step.edited)
+            changes = to_text(step.edited)
             text = f"[The user changed these arguments of the call: {changes}]\n{text}"
         if step.interrupted and not step.began and result.error:
             text += "\nIt was interrupted earlier, and may have run then."
@@ -667,7 +667,7 @@ class Runner:
         step.result = result.model_copy(update={"duration_ms": elapsed})
         span.set(status=result.error or "ok")
         if self.record_content:
-            span.set(arguments=step.call.arguments, result=_to_text(result.output))
+            span.set(arguments=step.call.arguments, result=to_text(result.output))
         self.count(step)
         self.metrics.observe("tool.duration_ms", elapsed, tool=step.call.name, **agent_tag())
 
