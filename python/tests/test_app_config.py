@@ -13,6 +13,7 @@ from dbos import DBOS
 from agentcrux import ConfigError, ToolCall
 from agentcrux.app import App
 from agentcrux.app.config import AgentConfig
+from agentcrux.code_execution.docker_provider import DockerCodeExecutionProvider
 from agentcrux.llm import MockLLMProvider
 from agentcrux.workflows import answer, chat_messages, open_questions
 
@@ -236,7 +237,9 @@ def test_memory(make, tmp_path):
     assert [tool.needs_approval for tool in tools] == [False, True]
 
 
-def test_code(make, tmp_path):
+def test_code(make, tmp_path, monkeypatch):
+    # Not every computer can run Linux containers.
+    monkeypatch.setattr(DockerCodeExecutionProvider, "_prepare", lambda self: None)
     (tmp_path / "sales.csv").write_text("1,2")
     more = '[tools.sums]\nprovider = "code"\nfiles = ["sales.csv"]\nnetwork = true\ntimeout = 5'
     (tool,) = make('instructions = "Help."\ntools = ["sums"]', more).agents.clerk.tools
