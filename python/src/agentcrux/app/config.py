@@ -2,11 +2,18 @@
 
 import tomllib
 from pathlib import Path
-from typing import Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from ..config import LLMLayerConfig, MetricsLayerConfig, ObservabilityLayerConfig
+from ..config import (
+    CodeExecutionLayerConfig,
+    KnowledgeLayerConfig,
+    LLMLayerConfig,
+    MemoryLayerConfig,
+    MetricsLayerConfig,
+    ObservabilityLayerConfig,
+)
 from ..errors import ConfigError
 
 FILE = "agentcrux.toml"
@@ -25,7 +32,9 @@ class AgentConfig(BaseModel):
     model: str | None = None
     """By default, the model of the app."""
     tools: list[str] = Field(default_factory=list)
-    """Names of functions in tools.py, and of servers from `tools`."""
+    """Names of functions in tools.py, and names from the config's `tools`."""
+    agents: list[str] = Field(default_factory=list)
+    """Other agents that it may give tasks to. They need an `about`."""
     approval: list[str] = Field(default_factory=list)
     """Which of the functions must wait for a person. Those that say so in the code always do."""
     output: str | None = None
@@ -53,16 +62,56 @@ class AgentConfig(BaseModel):
 
 
 class ServerConfig(BaseModel):
-    """Tools from somewhere else. The other settings are the arguments of its provider's class."""
+    """Tools from a server. The other settings are the arguments of its provider's class."""
 
     model_config = ConfigDict(extra="allow")
 
-    provider: str
-    """Either mcp or a2a."""
+    provider: Literal["mcp", "a2a"]
 
     @property
     def options(self) -> dict[str, Any]:
         return dict(self.model_extra or {})
+
+
+class DocumentsConfig(KnowledgeLayerConfig):
+    """A tool to search the documents in a folder."""
+
+    provider: Literal["documents"]
+    folder: str
+    """It is read when the program starts. After that, only what has changed is."""
+    about: str = ""
+    """What the documents are, so that the model knows when to search them."""
+    limit: int = Field(6, ge=1)
+    """How many passages a search returns."""
+    model: str | None = None
+    """What reads scans and pictures. By default, they are skipped."""
+    path: str | Path = ""
+    """By default, the name of the tool, and .db."""
+
+
+class MemoryConfig(MemoryLayerConfig):
+    """Tools to remember things across conversations."""
+
+    provider: Literal["memory"]
+    save: Literal["ask", "always", "never"] = "ask"
+    """Whether the model may save something, and if a person must agree."""
+
+
+class CodeConfig(CodeExecutionLayerConfig):
+    """A tool to run Python in a Docker container."""
+
+    provider: Literal["code"]
+    files: list[str] = Field(default_factory=list)
+    """Files that the code can read."""
+    save_to: str | None = None
+    """A folder for the files that the code makes. By default, they are thrown away."""
+    needs_approval: bool | None = None
+    """By default, only if the code can use the internet."""
+
+
+ToolsConfig = Annotated[
+    ServerConfig | DocumentsConfig | MemoryConfig | CodeConfig, Field(discriminator="provider")
+]
 
 
 class ContextConfig(BaseModel):
@@ -90,8 +139,8 @@ class AppConfig(BaseModel):
     models: dict[str, LLMLayerConfig] = Field(default_factory=dict)
     """Models with settings, such as prices, by names of your own."""
     agents: dict[str, AgentConfig]
-    tools: dict[str, ServerConfig] = Field(default_factory=dict)
-    """Servers with tools, by names of your own."""
+    tools: dict[str, ToolsConfig] = Field(default_factory=dict)
+    """Servers, documents, memories and code, by names of your own."""
     context: ContextConfig | None = None
     """By default, conversations are always sent whole."""
     metrics: MetricsLayerConfig | None = None

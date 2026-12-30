@@ -24,8 +24,10 @@ from ..metrics import get_metrics_provider
 from ..observability import ObservabilityProvider, get_observability_provider
 from ..tools.function_tool import FunctionTool
 from ..workflows import AgentResult, agent_step, serve
+from ..workflows.steps import WorkflowTool
 from .config import FILE, AgentConfig, AppConfig, read_config
-from .loading import choose_tools, connect, find_function, find_model, load_module
+from .loading import choose_tools, find_function, find_model, load_module
+from .toolboxes import Toolbox
 
 F = TypeVar("F", bound=Callable[..., Any])
 M = TypeVar("M", bound=BaseModel)
@@ -131,20 +133,33 @@ class App:
         for name in config.tools.keys() & tools.keys():
             if not inspect.ismodule(tools[name]):
                 raise ConfigError(f"{name!r} is both in tools.py and in the config's `tools`")
-        self.servers = {name: connect(name, server) for name, server in config.tools.items()}
+        self.toolboxes = {
+            name: Toolbox(
+                name,
+                section,
+                self.folder,
+                self._llm,
+                observability=self.observability,
+                metrics=self.metrics,
+            )
+            for name, section in config.tools.items()
+        }
+        offers = {name: toolbox.tools for name, toolbox in self.toolboxes.items()}
         self.agents = _Agents()
         for name, agent in config.agents.items():
             self.agents[name] = Agent(
                 name,
                 agent,
                 self._llm(os.environ.get("AGENTCRUX_MODEL") or agent.model or config.model),
-                choose_tools(name, agent, tools, self.servers),
+                choose_tools(name, agent, tools, offers),
                 self,
                 output=find_model(f"agents.{name}.output", agent.output, tools),
                 system=self._instructions(name, agent),
                 before=find_function(f"agents.{name}.before", agent.before, tools),
                 after=find_function(f"agents.{name}.after", agent.after, tools),
             )
+        for name, agent in config.agents.items():
+            self.agents[name].tools += self._helpers(name, agent)
 
     @classmethod
     def from_config(cls, file: str | Path = FILE) -> "App":
@@ -203,7 +218,10 @@ class App:
         return [model.model_validate(found) if model else found for found, model in results]
 
     def start(self) -> None:
-        """Start DBOS. It goes on with the runs that were interrupted."""
+        """Read what is new in the documents, and start DBOS. It goes on with the runs that
+        were interrupted."""
+        for toolbox in self.toolboxes.values():
+            toolbox.update()
         DBOS(
             config={
                 "name": self.name,
@@ -227,9 +245,8 @@ class App:
     def stop(self) -> None:
         """Stop, without waiting for runs that wait for a person. They go on next time."""
         DBOS.destroy(workflow_completion_timeout_sec=1)
-        for server in self.servers.values():
-            if close := getattr(server, "close", None):
-                close()
+        for toolbox in self.toolboxes.values():
+            toolbox.close()
         self.metrics.shutdown()
         self.observability.shutdown()
 
@@ -277,6 +294,31 @@ class App:
         )
         # Without a model of its own, each agent makes one with its own model.
         return made if config.model else found
+
+    def _helpers(self, name: str, agent: AgentConfig) -> list[WorkflowTool]:
+        """The other agents that this one may give tasks to."""
+        where = f"agents.{name}.agents"
+        seen, following = set[str](), list(agent.agents)
+        while following:
+            other = following.pop()
+            if other == name:
+                raise ConfigError(f"{where}: {name!r} could end up giving tasks to itself")
+            if other not in self.agents:
+                raise ConfigError(f"{where}: there is no agent {other!r} in the config")
+            if other not in seen:
+                seen.add(other)
+                following += self.agents[other].config.agents
+        for other in agent.agents:
+            if not self.agents[other].config.about:
+                raise ConfigError(f"{where}: {other!r} needs an `about`, to say what it does")
+        return [
+            WorkflowTool(
+                self.agents[other].workflow,
+                name=other,
+                description=self.agents[other].config.about,
+            )
+            for other in agent.agents
+        ]
 
     def _instructions(self, name: str, agent: AgentConfig) -> str:
         if agent.instructions_file is None:

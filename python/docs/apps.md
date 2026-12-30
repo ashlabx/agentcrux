@@ -111,7 +111,7 @@ Examples:
 | `model` | For all agents: `provider:model`, or a name from `models` |
 | `[models.fast]` | A model with settings, such as `pricing`, or with [others to fall back on](#a-second-model-when-the-first-fails) |
 | `[agents.NAME]` | An agent, as below |
-| `[tools.NAME]` | [Tools from a server](#tools-from-a-server) |
+| `[tools.NAME]` | Tools from [a server](#tools-from-a-server), or to use [documents, memories and code](#documents-memories-and-code) |
 | `[context]` | [Shorten long conversations](#long-conversations) |
 | `[metrics]`, `[observability]` | Where to send totals and traces, as in [Telemetry](telemetry.md) |
 
@@ -123,6 +123,7 @@ An agent needs `instructions` or `instructions_file`. The rest is up to you:
 | `about` | What to send it. This is shown before a chat |
 | `model` | If it shouldn't use the one for all agents |
 | `tools` | Functions in `tools.py`, and names from `[tools]` |
+| `agents` | [Other agents](#agents-that-ask-each-other) that it may give tasks to |
 | `approval` | Which of those functions must wait for a person |
 | `output` | A pydantic model in `tools.py`. The agent then answers with one, instead of with text |
 | `before`, `after` | Functions in `tools.py` that run [around each tool](#checks-around-each-tool) |
@@ -147,6 +148,7 @@ provider = "mcp"
 command = ["npx", "-y", "@modelcontextprotocol/server-filesystem", "./reports"]
 only = ["read_text_file", "write_file"]
 trusted = ["read_text_file"]
+repeatable = ["read_text_file"]
 
 [tools.tickets]
 provider = "mcp"
@@ -160,9 +162,61 @@ tools = ["files", "tickets"]
 
 - **They all wait for a person**, except for those in `trusted`. For `provider = "a2a"`, that is
   `true` or `false`.
+- **`repeatable`** names those that may simply run again after a crash. About the others it asks you
+  what happened.
 - **`${TICKETS_TOKEN}`** is replaced by that environment variable. This works only in `[tools]`.
 - **Two servers with a tool of the same name** need a `prefix`, such as `prefix = "files_"`.
 - They need the `mcp` or the `a2a` extra.
+
+### Documents, memories and code
+
+```toml
+[tools.handbook]
+provider = "documents"
+folder = "handbook"
+about = "The staff handbook"
+
+[tools.notes]
+provider = "memory"
+
+[tools.python]
+provider = "code"
+files = ["sales.csv"]
+
+[agents.clerk]
+instructions = "You help the staff."
+tools = ["handbook", "notes", "python"]
+```
+
+| `provider` | What an agent can do | Settings |
+| --- | --- | --- |
+| `documents` | [Search the files](documents.md) in `folder`. The tool is named after the section, here `search_handbook` | `about`, `limit`, `embedding`, `path`, and `model` to read scans |
+| `memory` | [Remember things](memory.md) across conversations. You approve what it saves | `save`, `embedding`, `path` |
+| `code` | [Run Python](code-execution.md) in a Docker container, without access to anything but `files` | `save_to`, `needs_approval`, and those in the page about it |
+
+- **Documents** are read when the program starts, and after that only if they have changed. The first
+  time can take a while. Files that can't be read are named.
+- **Everybody who uses the program** shares the same memories.
+
+### Agents that ask each other
+
+```toml
+[agents.researcher]
+about = "Finds out what the handbook says about something"
+instructions = "Answer only from the handbook."
+tools = ["handbook"]
+
+[agents.support]
+instructions = "You help customers."
+tools = ["refund"]
+agents = ["researcher"]
+approval = ["refund"]
+```
+
+- **The model decides** when to ask. For fixed steps, use a [workflow](#several-steps-and-agents).
+- **`about`** tells it what the other agent is for.
+- **The other agent sees only the task,** not the conversation, and starts afresh each time.
+- **It can wait for you and survives a crash,** like any other. If it fails, the first agent is told.
 
 ### Long conversations
 

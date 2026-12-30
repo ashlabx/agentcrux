@@ -46,24 +46,28 @@ class McpToolProvider(ToolProvider):
         headers: Mapping[str, str] | None = None,
         only: Iterable[str] | None = None,
         trusted: Iterable[str] = (),
+        repeatable: Iterable[str] = (),
         prefix: str = "",
         connect_timeout: float = 30,
     ) -> None:
         """Give either `command` or `url`.
 
-        env       environment variables for the command. It sees only these and a
-                  few basic ones like PATH, not the rest of yours
-        only      the tools to offer. By default, all of them
-        trusted   tools that may run without approval
-        prefix    put before every tool's name, to tell servers apart
+        env         environment variables for the command. It sees only these and a
+                    few basic ones like PATH, not the rest of yours
+        only        the tools to offer. By default, all of them
+        trusted     tools that may run without approval
+        repeatable  tools that may simply run again if the program stopped while they
+                    ran, such as those that only look something up
+        prefix      put before every tool's name, to tell servers apart
 
-        `only` and `trusted` take names as the server gives them, without the prefix.
+        `only`, `trusted` and `repeatable` take names as the server gives them,
+        without the prefix.
         """
         if (command is None) == (url is None):
             raise ConfigError("an MCP server needs either `command` or `url`")
         if isinstance(command, str) or command == []:
             raise ConfigError('`command` must be a list, e.g. ["npx", "-y", "some-mcp-server"]')
-        for option, value in (("only", only), ("trusted", trusted)):
+        for option, value in (("only", only), ("trusted", trusted), ("repeatable", repeatable)):
             if isinstance(value, str):
                 raise ConfigError(f"`{option}` must be a list of tool names")
         if url is not None and (env or cwd):
@@ -77,6 +81,7 @@ class McpToolProvider(ToolProvider):
         self._headers = dict(headers or {})
         self._only = None if only is None else set(only)
         self._trusted = set(trusted)
+        self._repeatable = set(repeatable)
         self._prefix = prefix
         self._connect_timeout = connect_timeout
         # Leaves out the arguments and the URL's query, which may hold secrets.
@@ -95,6 +100,9 @@ class McpToolProvider(ToolProvider):
 
     def needs_approval(self, name: str) -> bool:
         return name not in self._tools or self._tools[name].name not in self._trusted
+
+    def is_repeatable(self, name: str) -> bool:
+        return name in self._tools and self._tools[name].name in self._repeatable
 
     def check_arguments(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         schema = self._tools[name].input_schema
@@ -136,7 +144,8 @@ class McpToolProvider(ToolProvider):
             cursor = page.next_cursor
             if not cursor:
                 break
-        missing = ((self._only or set()) | self._trusted) - {tool.name for tool in found}
+        named = (self._only or set()) | self._trusted | self._repeatable
+        missing = named - {tool.name for tool in found}
         if missing:
             raise ConfigError(f"{self._label} has no tools named: {', '.join(sorted(missing))}")
         tools: dict[str, Any] = {}

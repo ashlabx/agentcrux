@@ -14,13 +14,15 @@ from pydantic_core import to_jsonable_python
 from .._telemetry import workflow_step
 from ..conversations import ConversationProvider
 from ..errors import (
+    AgentCruxError,
     ConfigError,
     ConversationConflictError,
     LLMUnavailableError,
     ToolBlocked,
 )
 from ..llm import LLMProvider, Message, ToolCall, Usage
-from ..tools import LATER, RUN_AGAIN, Decision, Edit, Reject, Respond, run_tools
+from ..tools import LATER, RUN_AGAIN, Decision, Edit, Reject, Respond, ToolProvider, run_tools
+from ..tools.function_tool import FunctionTool
 from ..tools.runner import Tools
 from .questions import make_question, wait_for_answers
 
@@ -39,11 +41,32 @@ class AgentResult:
     output: Any
     """The parsed reply, when output_schema was given."""
     usage: Usage
-    """Tokens used. Replies from before a crash aren't counted."""
+    """Tokens used. Replies from before a crash, and those of other agents, aren't counted."""
     cost: float | None
     """Cost of the same replies, when the LLM config has `pricing`."""
     conversation_id: str
     """Where the agent's messages are, in `chats`."""
+
+
+class WorkflowTool(FunctionTool):
+    """Lets the agent of an agent_step() give a task to a workflow, such as another agent.
+
+    The workflow runs next to the step, not in it. So it can wait for a person, and
+    after a crash it goes on where it was.
+    """
+
+    def __init__(self, workflow: Callable[[str], Any], *, name: str, description: str) -> None:
+        def ask(task: str) -> str:
+            """
+            Args:
+                task: What to do, with everything needed to do it. The agent sees only this,
+                    not the conversation so far, and doesn't remember earlier tasks.
+            """
+            raise ConfigError(f"{name} only works in an agent_step()")
+
+        # Asking for approval makes the agent stop here, and agent_step() then does the rest.
+        super().__init__(ask, name=name, description=description, needs_approval=True)
+        self.workflow = workflow
 
 
 def agent_step(
@@ -71,7 +94,10 @@ def agent_step(
         raise ConfigError(f"agent_step() does this itself: {', '.join(sorted(taken))}")
     _check_in_workflow("agent_step()")
     schema = options.get("output_schema")
-    options["approve"] = options.get("approve") or (lambda call: LATER)
+    approve = options.get("approve") or (lambda call: LATER)
+    given = [] if isinstance(tools, ToolProvider) else tools
+    helpers = {tool.name: tool for tool in given if isinstance(tool, WorkflowTool)}
+    options["approve"] = lambda call: LATER if call.name in helpers else approve(call)
 
     def start() -> dict[str, str]:
         id = f"{DBOS.workflow_id}/{name}-{DBOS.step_id}"
@@ -107,12 +133,20 @@ def agent_step(
             "usage": run.usage.model_dump(),
             "cost": run.cost,
             "questions": [
-                make_question(f"{DBOS.step_id}/{call.id}", name, call) for call in run.pending
+                make_question(f"{DBOS.step_id}/{call.id}", name, call)
+                for call in run.pending
+                if call.name not in helpers
+            ],
+            "tasks": [
+                {"id": call.id, "helper": call.name, "task": call.arguments["task"]}
+                for call in run.pending
+                if call.name in helpers
             ],
         }
 
     id = DBOS.run_step({"name": f"{name}.start"}, start)["conversation"]
     decisions: dict[str, Decision] = {}
+    replies: dict[str, Respond] = {}
     usage: dict[str, int] = {}
     costs = []
     while True:
@@ -134,9 +168,18 @@ def agent_step(
             usage[kind] = usage.get(kind, 0) + count
         if done.get("cost") is not None:
             costs.append(done["cost"])
-        if not done.get("questions"):
+        questions, tasks = done.get("questions"), done.get("tasks", [])
+        if not questions and not tasks:
             break
-        decisions = wait_for_answers(done["questions"])
+        running = {
+            task["id"]: _start(helpers.get(task["helper"]), task)
+            for task in tasks
+            if task["id"] not in replies
+        }
+        decisions = wait_for_answers(questions) if questions else {}
+        for call_id, workflow in running.items():
+            replies[call_id] = _reply(workflow)
+        decisions |= {task["id"]: replies[task["id"]] for task in tasks}
     return AgentResult(
         text=done["text"],
         output=_parse(done["text"], schema),
@@ -221,6 +264,22 @@ def _run_once(function: Callable[P, R], needs_approval: bool) -> Callable[P, R]:
                 raise blocked(decision)
 
     return cast(Callable[P, R], wrapper)
+
+
+def _start(helper: WorkflowTool | None, task: dict[str, str]) -> Any:
+    if helper is None:
+        raise ConfigError(f"{task['helper']!r} has a task, but isn't among the tools anymore")
+    return DBOS.start_workflow(helper.workflow, task["task"])
+
+
+def _reply(workflow: Any) -> Respond:
+    try:
+        result = workflow.get_result()
+    except ConfigError:
+        raise
+    except AgentCruxError as exc:
+        return Respond(f"It failed: {type(exc).__name__}: {exc}")
+    return Respond(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False))
 
 
 def _check_in_workflow(what: str) -> None:
