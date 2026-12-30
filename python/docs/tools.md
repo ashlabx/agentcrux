@@ -205,6 +205,7 @@ with McpToolProvider(
     command=["npx", "-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
     prefix="files_",
     trusted=["read_text_file", "list_directory"],
+    repeatable=["read_text_file", "list_directory"],  # after a crash, these simply run again
 ) as files:
     run = run_tools(llm, "What's in /tmp?", [files, get_weather], approve=approve)
 ```

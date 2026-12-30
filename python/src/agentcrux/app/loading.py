@@ -8,24 +8,54 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from ..errors import ConfigError
 from ..tools import ToolProvider
 from ..tools.function_tool import FunctionTool
 from .config import AgentConfig
 
 
-def choose_tools(agent: str, config: AgentConfig, tools: Mapping[str, Any]) -> list[Any]:
+def find_function(where: str, name: str | None, tools: Mapping[str, Any]) -> Any:
+    """A function in tools.py that a config names."""
+    if name is not None and not inspect.isfunction(tools.get(name)):
+        raise ConfigError(f"{where}: there is no function {name!r} in tools.py")
+    return tools[name] if name else None
+
+
+def find_model(where: str, name: str | None, tools: Mapping[str, Any]) -> Any:
+    """A pydantic model in tools.py that a config names."""
+    found = tools.get(name) if name else None
+    if name and not (inspect.isclass(found) and issubclass(found, BaseModel)):
+        raise ConfigError(f"{where}: there is no pydantic model {name!r} in tools.py")
+    return found
+
+
+def choose_tools(
+    agent: str, config: AgentConfig, tools: Mapping[str, Any], toolboxes: Mapping[str, list[Any]]
+) -> list[Any]:
     """The tools that an agent's config names."""
     if extra := set(config.approval) - set(config.tools):
         raise ConfigError(f"agents.{agent}.approval: not among its tools: {', '.join(extra)}")
-    chosen = []
+    chosen: list[Any] = []
     for name in config.tools:
+        if name in toolboxes:
+            if name in config.approval:
+                raise ConfigError(
+                    f"agents.{agent}.approval: {name!r} isn't a function. [tools.{name}] says "
+                    "what needs approval there"
+                )
+            chosen += toolboxes[name]
+            continue
         found = tools.get(name)
         if isinstance(found, ToolProvider) and name not in config.approval:
             chosen.append(found)
             continue
         if not isinstance(found, FunctionTool) and not inspect.isfunction(found):
-            raise ConfigError(f"agents.{agent}.tools: there is no function {name!r} in tools.py")
+            raise ConfigError(
+                f"agents.{agent}.tools: there is no function {name!r} in tools.py, and no "
+                f"[tools.{name}] in the config"
+            )
         one = copy.copy(found) if isinstance(found, FunctionTool) else FunctionTool(found)
         one.needs_approval = one.needs_approval or name in config.approval
         chosen.append(one)

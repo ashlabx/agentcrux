@@ -3,7 +3,6 @@
 # ruff: noqa: F811  (a fixture has the name of its import)
 
 import contextlib
-import logging
 import sqlite3
 import subprocess
 import sys
@@ -12,12 +11,13 @@ import pytest
 from dbos import DBOS
 from test_app import folder, lambda_named  # noqa: F401
 
-from agentcrux import ToolCall
+from agentcrux import ConfigError, ToolCall
 from agentcrux.app import App, run_once
 from agentcrux.cli import main
 from agentcrux.cli.chat import chat
 from agentcrux.config import LLMLayerConfig
 from agentcrux.llm import MockLLMProvider
+from agentcrux.workflows import DBOSClient, chat_messages
 
 
 @pytest.fixture
@@ -36,8 +36,7 @@ def typed(monkeypatch):
 
         monkeypatch.setattr("builtins.input", reply)
 
-    yield typed
-    logging.getLogger("dbos").handlers.clear()  # it keeps the output that this test captures
+    return typed
 
 
 def clerk(*replies):
@@ -67,8 +66,11 @@ def test_a_chat_with_an_approval(folder, typed, capsys):
     assert out.count("Run it?") == 2  # as "what?" is no answer
     assert "clerk: Paid 5." in out and "clerk: You are welcome." in out
     assert out.endswith("Stopping.\n")
-    said = [m.content for m in app.agents["clerk"].llm.requests[-1].messages]
-    assert said == ["Pay 5", "Paid 5.", "Thanks"]
+    first, *others = [m.content for m in app.agents["clerk"].llm.requests[-1].messages]
+    assert others == ["Paid 5.", "Thanks"]
+    # Without this it might think that nothing was paid, and do it again.
+    assert first.startswith("Pay 5\n\n[Added by the program, not by the user.")
+    assert first.endswith('- pay(amount=5): "paid"]')
 
 
 @pytest.mark.parametrize(("why", "told"), [("Too much", "Too much"), ("", "declined")])
@@ -91,6 +93,42 @@ def test_a_question_that_is_left_for_later(folder, typed, capsys):
     out = capsys.readouterr().out
     assert "Going on with clerk-" in out and ": Pay 5\n" in out
     assert "clerk: Paid 5." in out
+
+
+def test_a_chat_goes_on_after_a_restart(folder, typed):
+    app = clerk("Hello.", [pay()], "Paid 5.", "Yes.")
+    with app:
+        typed("Hi", "Pay 5", "later")
+        chat(app.agents["clerk"].workflow)
+        typed("y", "Was it paid?")
+        chat(app.agents["clerk"].workflow)
+    said = [m.content for m in app.agents["clerk"].llm.requests[-1].messages]
+    assert [text.partition("\n")[0] for text in said] == [
+        *("Hi", "Hello.", "Pay 5", "Paid 5.", "Was it paid?")
+    ]
+    assert 'pay(amount=5): "paid"' in said[2]
+
+
+def test_an_agent_knows_what_still_waits(folder, typed):
+    app = clerk([pay()], "It waits for you.", "Not paid.")
+    with app:
+        typed("Pay 5", "later", "Well?")
+        chat(app.agents["clerk"].workflow)
+        said = [m.content for m in app.agents["clerk"].llm.requests[-1].messages]
+        typed("n", "")
+        chat(app.agents["clerk"].workflow)  # as a run that waits keeps the program from ending
+    assert "isn't finished yet" in said[1]
+    assert "pay(" not in said[0]
+
+
+def test_an_agent_knows_what_was_done_before_a_failure(folder, typed, capsys):
+    app = clerk([pay()], RuntimeError("no luck"), "Paid already.")
+    typed("Pay 5", "y", "Try again")
+    talk(app)
+    assert "clerk failed: " in capsys.readouterr().out
+    said = [m.content for m in app.agents["clerk"].llm.requests[-1].messages]
+    assert 'pay(amount=5): "paid"' in said[0]
+    assert "this failed" in said[1]
 
 
 @pytest.mark.parametrize(
@@ -122,6 +160,11 @@ def test_a_step_that_was_interrupted(folder, typed, capsys, replies, result, tim
     out = capsys.readouterr().out
     assert 'send was interrupted, and may have run already:\n  text: "hi"' in out
     assert result in out and len(sent) == times
+    with app:
+        (run,) = DBOS.list_workflows(name="mail")
+        said = chat_messages(run.workflow_id)[0].content
+    done = {"y": "It went out", "n": "sent", "s": "Interrupted. It may have run"}[replies[0]]
+    assert said.count("- send(") == 1 and f'send(text="hi"): "{done}' in said
 
 
 def test_choosing_a_workflow(folder, typed, capsys):
@@ -181,3 +224,27 @@ def test_a_program_in_the_background_has_no_terminal():
     command = [sys.executable, "-c", code]
     done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     assert done.stdout.strip() == "False", done.stderr
+
+
+def test_another_program_gets_the_record_too(folder):
+    app = clerk("Hello.")
+
+    @run_once
+    def send(text):
+        return "x" * 1000
+
+    @app.workflow
+    def mail(text):
+        send(text)
+        return {"sent": True}
+
+    with app:
+        id = DBOS.start_workflow(mail, "hi").workflow_id
+        DBOS.retrieve_workflow(id).get_result()
+    client = DBOSClient(system_database_url=f"sqlite:///{(folder / 'workflows.db').as_posix()}")
+    sent, reply = chat_messages(id, client=client)
+    assert "x" * 200 + "..." in sent.content  # long results are cut
+    assert reply.content == '{"sent": true}'
+    with pytest.raises(ConfigError, match="no workflow 'nothing'"):
+        chat_messages("nothing", client=client)
+    client.destroy()

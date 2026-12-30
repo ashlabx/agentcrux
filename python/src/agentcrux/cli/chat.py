@@ -10,7 +10,7 @@ from dbos import DBOS, SetWorkflowID
 
 from ..llm import Message
 from ..tools import LATER, RUN_AGAIN, Decision, Reject, Respond
-from ..workflows import OFFER, Question, answer, offer, open_questions
+from ..workflows import OFFER, Question, answer, chat_messages, offer, open_questions
 
 __all__ = ["chat"]
 
@@ -22,26 +22,30 @@ def chat(*workflows: Callable[..., Any]) -> None:
     time come first, and those that still are at the end go on the next time.
     """
     offers = offer(*workflows)
+    earlier: dict[str, list[Message]] = {}
     try:
         for run in DBOS.list_workflows(status=["PENDING", "ENQUEUED"], has_parent=False):
             if run.name != OFFER and run.app_version in (None, DBOS.application_version):
                 sent = run.input["args"][0] if run.input and run.input["args"] else ""
                 print(f"Going on with {_plain(run.workflow_id)}: {_plain(sent)}")
                 _follow(run.workflow_id)
+                before = run.input["kwargs"].get("history", ()) if run.input else ()
+                earlier[run.name] = [*before, *chat_messages(run.workflow_id)]
         if len(offers) > 1:
             for number, one in enumerate(offers, 1):
                 print(f"{number}. {one['name']}  {one['about']}".rstrip())
             chosen = int(_choose("Which one?", [str(n + 1) for n in range(len(offers))])) - 1
         else:
             chosen = 0
-        _talk(workflows[chosen], **offers[chosen])
+        _talk(workflows[chosen], earlier.get(offers[chosen]["name"], []), **offers[chosen])
     except (KeyboardInterrupt, EOFError):
         print("\nStopping.", flush=True)
 
 
-def _talk(workflow: Callable[..., Any], name: str, about: str, history: bool) -> None:
+def _talk(
+    workflow: Callable[..., Any], earlier: list[Message], name: str, about: str, history: bool
+) -> None:
     print(f"{name}: {about or 'Send a message.'}\nPress Ctrl-C to stop.")
-    earlier: list[Message] = []
     while True:
         text = input("\nYou: ").strip()
         if not text:
@@ -49,13 +53,12 @@ def _talk(workflow: Callable[..., Any], name: str, about: str, history: bool) ->
         with SetWorkflowID(f"{name}-{secrets.token_hex(3)}"):
             more = {"history": list(earlier)} if history else {}
             run = DBOS.start_workflow(workflow, text, **more)
-        reply = _follow(run.workflow_id)
-        if reply:
-            earlier += [Message.user(text), Message(role="assistant", content=reply)]
+        _follow(run.workflow_id)
+        earlier += chat_messages(run.workflow_id)
 
 
-def _follow(id: str) -> str | None:
-    """Wait for a run, and ask what it wants to know. Its reply, if it has one."""
+def _follow(id: str) -> None:
+    """Wait for a run, and ask what it wants to know."""
     answered = set()
     while True:
         (run,) = DBOS.list_workflows(workflow_ids=[id])
@@ -64,10 +67,10 @@ def _follow(id: str) -> str | None:
                 run.output if isinstance(run.output, str) else json.dumps(run.output, default=str)
             )
             print(f"\n{run.name}: {_plain(reply)}")
-            return reply
+            return
         if run.status not in ("PENDING", "ENQUEUED"):
             print(f"\n{run.name} failed: {_plain(run.error or run.status)}")
-            return None
+            return
         for question in open_questions():
             key = question.workflow_id, question.id
             # The runs that it started have its id and a number.
@@ -75,7 +78,7 @@ def _follow(id: str) -> str | None:
                 decision = _ask(question)
                 if decision is LATER:
                     print("It goes on waiting. You are asked again the next time you start this.")
-                    return None
+                    return
                 answer(question, decision)
                 answered.add(key)
         time.sleep(0.1)

@@ -1,4 +1,5 @@
 import json
+import logging
 import threading
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -55,3 +56,10 @@ def server():
     fake = FakeServer()
     yield fake
     fake.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_dbos_log():
+    """DBOS keeps writing to the output that it finds first, which may be a test's own."""
+    yield
+    logging.getLogger("dbos").handlers.clear()

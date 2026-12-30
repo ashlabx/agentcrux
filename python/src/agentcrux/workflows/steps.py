@@ -1,5 +1,6 @@
 """Steps of a workflow that aren't repeated after a crash."""
 
+import contextlib
 import functools
 import inspect
 import json
@@ -14,15 +15,18 @@ from pydantic_core import to_jsonable_python
 from .._telemetry import workflow_step
 from ..conversations import ConversationProvider
 from ..errors import (
+    AgentCruxError,
     ConfigError,
     ConversationConflictError,
     LLMUnavailableError,
     ToolBlocked,
 )
 from ..llm import LLMProvider, Message, ToolCall, Usage
-from ..tools import LATER, RUN_AGAIN, Decision, Edit, Reject, Respond, run_tools
+from ..tools import LATER, RUN_AGAIN, Decision, Edit, Reject, Respond, ToolProvider, run_tools
+from ..tools.function_tool import FunctionTool
 from ..tools.runner import Tools
 from .questions import make_question, wait_for_answers
+from .record import done_by_agent, entry
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -39,11 +43,32 @@ class AgentResult:
     output: Any
     """The parsed reply, when output_schema was given."""
     usage: Usage
-    """Tokens used. Replies from before a crash aren't counted."""
+    """Tokens used. Replies from before a crash, and those of other agents, aren't counted."""
     cost: float | None
     """Cost of the same replies, when the LLM config has `pricing`."""
     conversation_id: str
     """Where the agent's messages are, in `chats`."""
+
+
+class WorkflowTool(FunctionTool):
+    """Lets the agent of an agent_step() give a task to a workflow, such as another agent.
+
+    The workflow runs next to the step, not in it. So it can wait for a person, and
+    after a crash it goes on where it was.
+    """
+
+    def __init__(self, workflow: Callable[[str], Any], *, name: str, description: str) -> None:
+        def ask(task: str) -> str:
+            """
+            Args:
+                task: What to do, with everything needed to do it. The agent sees only this,
+                    not the conversation so far, and doesn't remember earlier tasks.
+            """
+            raise ConfigError(f"{name} only works in an agent_step()")
+
+        # Asking for approval makes the agent stop here, and agent_step() then does the rest.
+        super().__init__(ask, name=name, description=description, needs_approval=True)
+        self.workflow = workflow
 
 
 def agent_step(
@@ -71,7 +96,20 @@ def agent_step(
         raise ConfigError(f"agent_step() does this itself: {', '.join(sorted(taken))}")
     _check_in_workflow("agent_step()")
     schema = options.get("output_schema")
-    options["approve"] = options.get("approve") or (lambda call: LATER)
+    approve = options.get("approve") or (lambda call: LATER)
+    given = [] if isinstance(tools, ToolProvider) else tools
+    helpers = {tool.name: tool for tool in given if isinstance(tool, WorkflowTool)}
+    options["approve"] = lambda call: LATER if call.name in helpers else approve(call)
+
+    before = 1 if isinstance(messages, str) else len(messages)
+
+    def done() -> list[dict[str, Any]]:
+        others = [tool for tool in given if not isinstance(tool, WorkflowTool)]
+        found = done_by_agent(
+            chats.load(id).messages[before:], tools if isinstance(tools, ToolProvider) else others
+        )
+        # What a helper did is on record in its own workflow.
+        return [one for one in found if one["tool"] not in helpers]
 
     def start() -> dict[str, str]:
         id = f"{DBOS.workflow_id}/{name}-{DBOS.step_id}"
@@ -89,7 +127,7 @@ def agent_step(
                 "Use a conversation provider that saves to disk"
             )
         if not chat.unfinished:  # it crashed after the answer was saved
-            return {"text": chat.messages[-1].content}
+            return {"text": chat.messages[-1].content, "done": done()}
         token = workflow_step.set((str(DBOS.workflow_id), name))
         try:
             run = run_tools(
@@ -104,42 +142,65 @@ def agent_step(
             workflow_step.reset(token)
         return {
             "text": run.text,
+            "done": done(),
             "usage": run.usage.model_dump(),
             "cost": run.cost,
             "questions": [
-                make_question(f"{DBOS.step_id}/{call.id}", name, call) for call in run.pending
+                make_question(f"{DBOS.step_id}/{call.id}", name, call)
+                for call in run.pending
+                if call.name not in helpers
+            ],
+            "tasks": [
+                {"id": call.id, "helper": call.name, "task": call.arguments["task"]}
+                for call in run.pending
+                if call.name in helpers
             ],
         }
 
     id = DBOS.run_step({"name": f"{name}.start"}, start)["conversation"]
     decisions: dict[str, Decision] = {}
+    replies: dict[str, Respond] = {}
     usage: dict[str, int] = {}
     costs = []
     while True:
-        done = DBOS.run_step(
-            {
-                "name": name,
-                # Repeating it is safe, as it goes on from what was saved.
-                "retries_allowed": True,
-                "max_attempts": 4,
-                "interval_seconds": 1,
-                "should_retry": lambda error: isinstance(
-                    error, LLMUnavailableError | ConversationConflictError
-                ),
-            },
-            go_on,
-            decisions,
-        )
-        for kind, count in done.get("usage", {}).items():
+        try:
+            now = DBOS.run_step(
+                {
+                    "name": name,
+                    # Repeating it is safe, as it goes on from what was saved.
+                    "retries_allowed": True,
+                    "max_attempts": 4,
+                    "interval_seconds": 1,
+                    "should_retry": lambda error: isinstance(
+                        error, LLMUnavailableError | ConversationConflictError
+                    ),
+                },
+                go_on,
+                decisions,
+            )
+        except Exception:
+            with contextlib.suppress(Exception):
+                DBOS.run_step({"name": f"{name}.failed"}, lambda: {"done": done()})
+            raise
+        for kind, count in now.get("usage", {}).items():
             usage[kind] = usage.get(kind, 0) + count
-        if done.get("cost") is not None:
-            costs.append(done["cost"])
-        if not done.get("questions"):
+        if now.get("cost") is not None:
+            costs.append(now["cost"])
+        questions, tasks = now.get("questions"), now.get("tasks", [])
+        if not questions and not tasks:
             break
-        decisions = wait_for_answers(done["questions"])
+        running = {
+            task["id"]: _start(helpers.get(task["helper"]), task)
+            for task in tasks
+            if task["id"] not in replies
+        }
+        decisions = wait_for_answers(questions) if questions else {}
+        for call_id, workflow in running.items():
+            replies[call_id] = _reply(workflow)
+        decisions |= {task["id"]: replies[task["id"]] for task in tasks}
     return AgentResult(
-        text=done["text"],
-        output=_parse(done["text"], schema),
+        text=now["text"],
+        output=_parse(now["text"], schema),
         usage=Usage(**usage),
         cost=sum(costs) if costs else None,
         conversation_id=id,
@@ -170,10 +231,12 @@ def _run_once(function: Callable[P, R], needs_approval: bool) -> Callable[P, R]:
     if inspect.iscoroutinefunction(function):
         raise ConfigError(f"run_once() doesn't support async functions yet: {name}")
 
-    def ask(args: Any, kwargs: Any, interrupted: bool) -> dict[str, Any]:
+    def show(args: Any, kwargs: Any) -> dict[str, Any]:
         arguments = inspect.signature(function).bind(*args, **kwargs).arguments
-        shown = to_jsonable_python(dict(arguments), fallback=str)
-        call = ToolCall(id="", name=name, arguments=shown, interrupted=interrupted)
+        return dict(to_jsonable_python(dict(arguments), fallback=str))
+
+    def ask(args: Any, kwargs: Any, interrupted: bool) -> dict[str, Any]:
+        call = ToolCall(id="", name=name, arguments=show(args, kwargs), interrupted=interrupted)
         return {"question": make_question(str(DBOS.step_id), name, call)}
 
     def blocked(decision: Decision) -> ToolBlocked:
@@ -207,7 +270,9 @@ def _run_once(function: Callable[P, R], needs_approval: bool) -> Callable[P, R]:
 
             def step() -> dict[str, Any]:
                 if first_time:  # noqa: B023
-                    return {"result": function(*args, **kwargs)}  # noqa: B023
+                    shown = show(args, kwargs)  # noqa: B023
+                    result = function(*args, **kwargs)  # noqa: B023
+                    return {"result": result, "did": entry(name, shown, result)}
                 return ask(args, kwargs, True)  # noqa: B023
 
             DBOS.run_step({"name": f"{name}.start"}, start)
@@ -221,6 +286,22 @@ def _run_once(function: Callable[P, R], needs_approval: bool) -> Callable[P, R]:
                 raise blocked(decision)
 
     return cast(Callable[P, R], wrapper)
+
+
+def _start(helper: WorkflowTool | None, task: dict[str, str]) -> Any:
+    if helper is None:
+        raise ConfigError(f"{task['helper']!r} has a task, but isn't among the tools anymore")
+    return DBOS.start_workflow(helper.workflow, task["task"])
+
+
+def _reply(workflow: Any) -> Respond:
+    try:
+        result = workflow.get_result()
+    except ConfigError:
+        raise
+    except AgentCruxError as exc:
+        return Respond(f"It failed: {type(exc).__name__}: {exc}")
+    return Respond(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False))
 
 
 def _check_in_workflow(what: str) -> None:

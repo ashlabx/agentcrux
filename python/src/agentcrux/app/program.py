@@ -1,5 +1,6 @@
 """The agents of a config, and everything that they need to run."""
 
+import inspect
 import os
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -9,15 +10,24 @@ from typing import Any, TypeVar, cast, overload
 from dbos import DBOS
 from pydantic import BaseModel
 
-from ..config import ConversationsLayerConfig, LLMLayerConfig, ObservabilityLayerConfig
+from ..config import (
+    ContextLayerConfig,
+    ConversationsLayerConfig,
+    LLMLayerConfig,
+    ObservabilityLayerConfig,
+)
+from ..context import ContextProvider, get_context_provider
 from ..conversations import get_conversation_provider
 from ..errors import ConfigError, MissingDependencyError
 from ..llm import LLMProvider, Message, get_llm_provider
+from ..metrics import get_metrics_provider
 from ..observability import ObservabilityProvider, get_observability_provider
 from ..tools.function_tool import FunctionTool
 from ..workflows import AgentResult, agent_step, serve
+from ..workflows.steps import WorkflowTool
 from .config import FILE, AgentConfig, AppConfig, read_config
-from .loading import choose_tools, load_module
+from .loading import choose_tools, find_function, find_model, load_module
+from .toolboxes import Toolbox
 
 F = TypeVar("F", bound=Callable[..., Any])
 M = TypeVar("M", bound=BaseModel)
@@ -27,11 +37,23 @@ class Agent:
     """An agent from the config. Call it from a workflow, like a function."""
 
     def __init__(
-        self, name: str, config: AgentConfig, llm: LLMProvider, tools: list[Any], app: "App"
+        self,
+        name: str,
+        config: AgentConfig,
+        llm: LLMProvider,
+        tools: list[Any],
+        app: "App",
+        *,
+        output: type[BaseModel] | None = None,
+        **options: Any,
     ) -> None:
         self.name, self.config, self.llm, self.tools, self._app = name, config, llm, tools, app
+        self.output, self._options = output, options
 
         def workflow(task: str, history: Sequence[Message] = (), schema: Any = None) -> Any:
+            # The class stays here, as what DBOS keeps must be readable for other programs.
+            if schema is None and self.output:
+                schema = self.output.model_json_schema()
             run = self._run(task, history, schema)
             return run.text if schema is None else run.output
 
@@ -41,9 +63,10 @@ class Agent:
     @overload
     def __call__(self, task: str, history: Sequence[Message] = (), *, output: type[M]) -> M: ...
     @overload
-    def __call__(self, task: str, history: Sequence[Message] = ()) -> str: ...
+    def __call__(self, task: str, history: Sequence[Message] = ()) -> Any: ...
     def __call__(self, task: Any, history: Any = (), *, output: Any = None) -> Any:
         """Give it a task, and get its answer, as text or as an `output` model."""
+        output = output or self.output
         run = self._run(task, history, output)
         return run.text if output is None else run.output
 
@@ -52,12 +75,18 @@ class Agent:
             self.llm,
             [*history, Message.user(task)],
             self.tools,
-            system=self.config.instructions,
-            max_rounds=self.config.max_rounds,
             output_schema=schema,
             name=self.name,
             chats=self._app.chats,
+            max_rounds=self.config.max_rounds,
+            timeout=self.config.timeout,
+            max_result_chars=self.config.max_result_chars,
+            parallel=self.config.parallel,
+            record_content=self.config.record_content,
+            context=self._app.context,
             observability=self._app.observability,
+            metrics=self._app.metrics,
+            **self._options,
         )
 
 
@@ -77,7 +106,7 @@ class App:
     """The agents of a config, and everything that they need to run.
 
     config    what agentcrux.toml contains
-    tools     the functions that it names, by name
+    tools     the functions and classes that it names, by name
     folder    where to keep the files, workflows.db and conversations.db
     """
 
@@ -93,20 +122,48 @@ class App:
                 f"Set `name` in {FILE}"
             )
         self.observability = self._observability()
+        self.metrics = get_metrics_provider(config.metrics)
         self.chats = get_conversation_provider(
             ConversationsLayerConfig(path=self.folder / "conversations.db")
         )
         self.workflows: list[Callable[..., Any]] = []
         self._llms: dict[str, LLMProvider] = {}
+        self.context = self._context()
+        tools = tools or {}
+        for name in config.tools.keys() & tools.keys():
+            if not inspect.ismodule(tools[name]):
+                raise ConfigError(f"{name!r} is both in tools.py and in the config's `tools`")
+        self.toolboxes = {
+            name: Toolbox(
+                name,
+                section,
+                self.folder,
+                self._llm,
+                observability=self.observability,
+                metrics=self.metrics,
+            )
+            for name, section in config.tools.items()
+        }
+        offers = {name: toolbox.tools for name, toolbox in self.toolboxes.items()}
         self.agents = _Agents()
         for name, agent in config.agents.items():
-            llm = self._llm(os.environ.get("AGENTCRUX_MODEL") or agent.model or config.model)
-            found = choose_tools(name, agent, tools or {})
-            self.agents[name] = Agent(name, agent, llm, found, self)
+            self.agents[name] = Agent(
+                name,
+                agent,
+                self._llm(os.environ.get("AGENTCRUX_MODEL") or agent.model or config.model),
+                choose_tools(name, agent, tools, offers),
+                self,
+                output=find_model(f"agents.{name}.output", agent.output, tools),
+                system=self._instructions(name, agent),
+                before=find_function(f"agents.{name}.before", agent.before, tools),
+                after=find_function(f"agents.{name}.after", agent.after, tools),
+            )
+        for name, agent in config.agents.items():
+            self.agents[name].tools += self._helpers(name, agent)
 
     @classmethod
     def from_config(cls, file: str | Path = FILE) -> "App":
-        """Read the config, and the functions in tools.py next to it."""
+        """Read the config, and what it names in tools.py next to it."""
         file = Path(file).absolute()
         config = read_config(file)
         tools = {}
@@ -134,7 +191,7 @@ class App:
 
     def together(self, *parts: Agent | Callable[..., Any], task: Any) -> list[Any]:
         """Give the same task to several agents or workflows at the same time."""
-        return self._all([(part, task, None) for part in parts], None)
+        return self._all([(part, task) for part in parts], None)
 
     def each(
         self,
@@ -144,24 +201,27 @@ class App:
         output: type[BaseModel] | None = None,
     ) -> list[Any]:
         """Give an agent or a workflow several tasks at the same time."""
-        # The class stays here, as what DBOS keeps must be readable for other programs.
-        schema = output.model_json_schema() if output else None
-        return self._all([(part, task, schema) for task in tasks], output)
+        return self._all([(part, task) for task in tasks], output)
 
-    def _all(self, work: list[tuple[Any, Any, Any]], output: type[BaseModel] | None) -> list[Any]:
-        running = []
-        for part, task, schema in work:
+    def _all(self, work: list[tuple[Any, Any]], output: type[BaseModel] | None) -> list[Any]:
+        running: list[tuple[Any, type[BaseModel] | None]] = []
+        for part, task in work:
             if isinstance(part, Agent):
-                running.append(DBOS.start_workflow(part.workflow, task, (), schema))
-            elif schema is not None:
+                schema = output.model_json_schema() if output else None
+                started = DBOS.start_workflow(part.workflow, task, (), schema)
+                running.append((started, output or part.output))
+            elif output:
                 raise ConfigError("only an agent can have an `output`")
             else:
-                running.append(DBOS.start_workflow(part, task))
-        results = [one.get_result() for one in running]
-        return [output.model_validate(result) for result in results] if output else results
+                running.append((DBOS.start_workflow(part, task), None))
+        results = [(one.get_result(), model) for one, model in running]
+        return [model.model_validate(found) if model else found for found, model in results]
 
     def start(self) -> None:
-        """Start DBOS. It goes on with the runs that were interrupted."""
+        """Read what is new in the documents, and start DBOS. It goes on with the runs that
+        were interrupted."""
+        for toolbox in self.toolboxes.values():
+            toolbox.update()
         DBOS(
             config={
                 "name": self.name,
@@ -185,6 +245,9 @@ class App:
     def stop(self) -> None:
         """Stop, without waiting for runs that wait for a person. They go on next time."""
         DBOS.destroy(workflow_completion_timeout_sec=1)
+        for toolbox in self.toolboxes.values():
+            toolbox.close()
+        self.metrics.shutdown()
         self.observability.shutdown()
 
     def __enter__(self) -> "App":
@@ -215,8 +278,58 @@ class App:
                         f"of `models` ({known})"
                     )
                 config = LLMLayerConfig(provider=provider, model=model)
-            self._llms[name] = get_llm_provider(config, observability=self.observability)
+            self._llms[name] = get_llm_provider(
+                config, observability=self.observability, metrics=self.metrics
+            )
         return self._llms[name]
+
+    def _context(self) -> ContextProvider | ContextLayerConfig | None:
+        config = self.config.context
+        if config is None:
+            return None
+        found = ContextLayerConfig(**config.model_dump(exclude={"model"}))
+        llm = self._llm(config.model or self.config.model)
+        made = get_context_provider(
+            found, llm=llm, observability=self.observability, metrics=self.metrics
+        )
+        # Without a model of its own, each agent makes one with its own model.
+        return made if config.model else found
+
+    def _helpers(self, name: str, agent: AgentConfig) -> list[WorkflowTool]:
+        """The other agents that this one may give tasks to."""
+        where = f"agents.{name}.agents"
+        seen, following = set[str](), list(agent.agents)
+        while following:
+            other = following.pop()
+            if other == name:
+                raise ConfigError(f"{where}: {name!r} could end up giving tasks to itself")
+            if other not in self.agents:
+                raise ConfigError(f"{where}: there is no agent {other!r} in the config")
+            if other not in seen:
+                seen.add(other)
+                following += self.agents[other].config.agents
+        for other in agent.agents:
+            if not self.agents[other].config.about:
+                raise ConfigError(f"{where}: {other!r} needs an `about`, to say what it does")
+        return [
+            WorkflowTool(
+                self.agents[other].workflow,
+                name=other,
+                description=self.agents[other].config.about,
+            )
+            for other in agent.agents
+        ]
+
+    def _instructions(self, name: str, agent: AgentConfig) -> str:
+        if agent.instructions_file is None:
+            return agent.instructions
+        try:
+            text = (self.folder / agent.instructions_file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ConfigError(f"agents.{name}.instructions_file: {exc}") from exc
+        if not text.strip():
+            raise ConfigError(f"agents.{name}.instructions_file: the file is empty")
+        return text
 
     def _observability(self) -> ObservabilityProvider:
         if self.config.observability:

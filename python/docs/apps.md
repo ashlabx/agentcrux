@@ -109,12 +109,144 @@ Examples:
 | --- | --- |
 | `name` | The program's name. By default, its folder's |
 | `model` | For all agents: `provider:model`, or a name from `models` |
-| `[models.fast]` | A model with settings, such as `pricing`, as in [Models](models.md) |
-| `[agents.NAME]` | `instructions`, and if you like `about`, `model`, `tools`, `approval` and `max_rounds` |
+| `[models.fast]` | A model with settings, such as `pricing`, or with [others to fall back on](#a-second-model-when-the-first-fails) |
+| `[agents.NAME]` | An agent, as below |
+| `[tools.NAME]` | Tools from [a server](#tools-from-a-server), or to use [documents, memories and code](#documents-memories-and-code) |
+| `[context]` | [Shorten long conversations](#long-conversations) |
+| `[metrics]`, `[observability]` | Where to send totals and traces, as in [Telemetry](telemetry.md) |
+
+An agent needs `instructions` or `instructions_file`. **[Agent config](agent-config.md)** lists all
+other settings with their defaults, and has a complete example.
 
 - **Another model for a while:** set `AGENTCRUX_MODEL`, such as to `fast`. All agents then use it.
 - **Keys** don't belong in this file. They come from the environment.
 - **Approval** can only be added here. A tool with `needs_approval=True` in the code always waits.
+
+### Tools from a server
+
+Agents can use the tools of [MCP servers](tools.md#tools-from-mcp-servers), and give tasks to
+[agents on other computers](teams.md#agents-on-other-computers):
+
+```toml
+[tools.files]
+provider = "mcp"
+command = ["npx", "-y", "@modelcontextprotocol/server-filesystem", "./reports"]
+only = ["read_text_file", "write_file"]
+trusted = ["read_text_file"]
+repeatable = ["read_text_file"]
+
+[tools.tickets]
+provider = "mcp"
+url = "https://tickets.example.com/mcp"
+headers = {Authorization = "Bearer ${TICKETS_TOKEN}"}
+
+[agents.clerk]
+instructions = "You help with tickets."
+tools = ["files", "tickets"]
+```
+
+- **They all wait for a person**, except for those in `trusted`. For `provider = "a2a"`, that is
+  `true` or `false`.
+- **`repeatable`** names those that may simply run again after a crash. About the others it asks you
+  what happened.
+- **`${TICKETS_TOKEN}`** is replaced by that environment variable. This works only in `[tools]`.
+- **Two servers with a tool of the same name** need a `prefix`, such as `prefix = "files_"`.
+- They need the `mcp` or the `a2a` extra.
+
+### Documents, memories and code
+
+```toml
+[tools.handbook]
+provider = "documents"
+folder = "handbook"
+about = "The staff handbook"
+
+[tools.notes]
+provider = "memory"
+
+[tools.python]
+provider = "code"
+files = ["sales.csv"]
+
+[agents.clerk]
+instructions = "You help the staff."
+tools = ["handbook", "notes", "python"]
+```
+
+| `provider` | What an agent can do | Settings |
+| --- | --- | --- |
+| `documents` | [Search the files](documents.md) in `folder`. The tool is named after the section, here `search_handbook` | `about`, `limit`, `embedding`, `path`, and `model` to read scans |
+| `memory` | [Remember things](memory.md) across conversations. You approve what it saves | `save`, `embedding`, `path` |
+| `code` | [Run Python](code-execution.md) in a Docker container, without access to anything but `files` | `save_to`, `needs_approval`, and those in the page about it |
+
+- **Documents** are read when the program starts, and after that only if they have changed. The first
+  time can take a while. Files that can't be read are named.
+- **Everybody who uses the program** shares the same memories.
+
+### Agents that ask each other
+
+```toml
+[agents.researcher]
+about = "Finds out what the handbook says about something"
+instructions = "Answer only from the handbook."
+tools = ["handbook"]
+
+[agents.support]
+instructions = "You help customers."
+tools = ["refund"]
+agents = ["researcher"]
+approval = ["refund"]
+```
+
+- **The model decides** when to ask. For fixed steps, use a [workflow](#several-steps-and-agents).
+- **`about`** tells it what the other agent is for.
+- **The other agent sees only the task,** not the conversation, and starts afresh each time.
+- **It can wait for you and survives a crash,** like any other. If it fails, the first agent is told.
+
+### Long conversations
+
+By default, a conversation is always sent whole, until it is too long for the model. This leaves
+out the oldest messages before that:
+
+```toml
+[context]
+max_tokens = 100_000
+```
+
+With `provider = "summarize"`, a model sums them up instead. `model = "fast"` says which one. What
+is saved stays whole. See [Conversations](conversations.md#long-conversations).
+
+### A second model when the first fails
+
+```toml
+model = "main"
+
+[models.main]
+provider = "fallback"
+providers = [
+    {provider = "anthropic", model = "claude-opus-5-6"},
+    {provider = "openai", model = "qwen3:1.7b", base_url = "http://localhost:11434/v1"},
+]
+```
+
+The second one here is a [local model](models.md#local-models).
+
+### Checks around each tool
+
+With `before = "check_limit"` and `after = "hide_names"`, in `tools.py`:
+
+```python
+from agentcrux import ToolBlocked, ToolResult
+
+
+def check_limit(call):
+    if call.name == "pay_back" and call.arguments["amount"] > 500:
+        raise ToolBlocked("More than 500 dollars must be paid by hand")
+
+
+def hide_names(call, result):
+    return ToolResult(output=str(result.output).replace("Ada", "[name]"), error=result.error)
+```
 
 ## Good to know
 
