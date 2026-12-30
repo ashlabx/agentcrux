@@ -3,7 +3,6 @@
 # ruff: noqa: F811  (a fixture has the name of its import)
 
 import contextlib
-import logging
 import sqlite3
 import subprocess
 import sys
@@ -37,8 +36,7 @@ def typed(monkeypatch):
 
         monkeypatch.setattr("builtins.input", reply)
 
-    yield typed
-    logging.getLogger("dbos").handlers.clear()  # it keeps the output that this test captures
+    return typed
 
 
 def clerk(*replies):
