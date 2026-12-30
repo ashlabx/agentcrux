@@ -26,7 +26,14 @@ tools = ["handbook", "find_order", "refund"]   # the last two are Python functio
 approval = ["refund"]        # ask me first
 ```
 
-`agentcrux run` starts a chat in the terminal:
+Install it with what this example needs. If `pip` refuses, [use uv](#start-here):
+
+```sh
+pip install "agentcrux[anthropic,dbos]"
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+Then `agentcrux run` starts a chat in the terminal:
 
 ```text
 You: Order 42 arrived broken. Please refund it.
