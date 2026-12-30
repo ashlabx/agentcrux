@@ -1,15 +1,21 @@
 """Agents in DBOS workflows. The kill test runs workflow_app.py, and really kills it."""
 
 import contextlib
+import importlib
 import pickle
+import signal
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from dbos import DBOS, DBOSClient, SetWorkflowID
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import BaseModel
 
 from agentcrux import (
@@ -28,10 +34,22 @@ from agentcrux import (
     ToolCall,
     ToolRoundLimitError,
     get_conversation_provider,
+    run_tools,
     tool,
 )
-from agentcrux.dbos import MARK, agent_step, answer, open_questions, run_once
 from agentcrux.llm import MockLLMProvider
+from agentcrux.metrics import InMemoryMetricsProvider
+from agentcrux.observability.otel_provider import OtelObservabilityProvider
+from agentcrux.workflows import (
+    MARK,
+    OFFER,
+    agent_step,
+    answer,
+    offer,
+    open_questions,
+    run_once,
+    serve,
+)
 
 APP = Path(__file__).with_name("workflow_app.py")
 
@@ -445,49 +463,133 @@ def test_the_example(tmp_path):
     assert after.stdout.splitlines()[-1] == "Done: I refunded 19.90 for order 42."
 
 
-@pytest.mark.parametrize("approved", [True, False])
-def test_the_example_with_a_team(tmp_path, approved):
-    example = APP.parent.parent / "examples" / "team_workflow.py"
-    command = [sys.executable, str(example)]
-    pipe = subprocess.PIPE
-    options = {"cwd": tmp_path, "stdin": pipe, "stdout": pipe, "stderr": subprocess.STDOUT}
-    file = tmp_path / "workflows.db"
+def test_spans_say_which_workflow_they_belong_to(start, chats, pay):
+    exporter = InMemorySpanExporter()
+    tracer_provider = TracerProvider()
+    tracer_provider.add_span_processor(SimpleSpanProcessor(exporter))
+    telemetry = {
+        "observability": OtelObservabilityProvider(tracer_provider=tracer_provider),
+        "metrics": InMemoryMetricsProvider(),
+    }
+    llm = MockLLMProvider(replies=[call(), "Done"], **telemetry)
+    options = {"chats": chats, "approve": lambda call: True, "name": "payer", **telemetry}
+    start(lambda: agent_step(llm, "Go", [pay], **options)).get_result()
+    run_tools(MockLLMProvider(**telemetry), "Hi", [], **telemetry)  # outside a workflow
+    spans = exporter.get_finished_spans()
+    inside = [(s.name, s.attributes.get("workflow"), s.attributes.get("step")) for s in spans]
+    names = ["llm.call", "tool.call", "llm.call", "agent.run"]
+    outside = [("llm.call", None, None), ("agent.run", None, None)]
+    assert inside == [(name, "w", "payer") for name in names] + outside
+    assert "payer" not in str(telemetry["metrics"].snapshot())  # each id would be a new series
 
-    def wait_until_asked(client):
-        end = time.monotonic() + 60
-        while time.monotonic() < end:
-            with contextlib.suppress(Exception):  # the program is still making its tables
-                if found := open_questions(client=client):
-                    return found
-            time.sleep(0.1)
-        raise AssertionError("the example asked nothing")
 
-    first = subprocess.Popen(command, text=True, **options)
+def from_outside(url, text, name, id, **more):
+    """As another program does it."""
+    client = DBOSClient(system_database_url=url)
+    options = {"queue_name": OFFER, "workflow_name": name, "workflow_id": id}
+    result = client.enqueue(options, text, **more).get_result()
+    client.destroy()
+    return result
+
+
+def test_offering_workflows_for_a_chat(start, url):
+    @DBOS.workflow()
+    def shout(text, history=()):
+        """Say it louder.
+
+        More about it.
+        """
+        return " ".join([*(m.content for m in history), text.upper()])
+
+    @DBOS.workflow(name="other")
+    def plain(text):
+        return text
+
+    name = shout.dbos_function_name
+    version = DBOS.application_version
+    offer(shout, plain)
+    offer(shout, plain)  # as after a restart
+    (recorded,) = DBOS.list_workflows(name=OFFER)
+    assert recorded.output == [
+        {"name": name, "about": "Say it louder.", "history": True},
+        {"name": "other", "about": "", "history": False},
+    ]
+    assert from_outside(url, "hi", name, "a") == "HI"
+    assert from_outside(url, "hi", name, "b", history=[Message.user("earlier")]) == "earlier HI"
+    assert from_outside(url, "hi", "other", "c") == "hi"
+    offer(plain)
+    assert len(DBOS.list_workflows(name=OFFER)) == 2
+    assert DBOS.application_version == version
+
+
+def test_serving_until_ctrl_c(start, monkeypatch, capsys):
+    """Also when the signal arrives in another thread, which doesn't wake the main one."""
+
+    @DBOS.workflow(name="echo")
+    def echo(text):
+        return text
+
+    def offer_and_interrupt(*workflows):
+        offer(*workflows)
+        threading.Timer(0.5, signal.raise_signal, [signal.SIGINT]).start()
+
+    monkeypatch.setattr("agentcrux.workflows.serving.offer", offer_and_interrupt)
+    # A shell lets programs that it starts in the background ignore Ctrl-C.
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
     try:
-        while not file.exists():
-            time.sleep(0.05)
-        client = DBOSClient(system_database_url=f"sqlite:///{file}")
-        wait_until_asked(client)
-        client.destroy()
+        serve(echo)
     finally:
-        first.kill()  # while it waits: the next one goes on from here
-        first.communicate()
-    second = subprocess.Popen(command, text=True, **options)
-    try:
-        said = second.communicate("y\n" if approved else "n\n", timeout=60)[0]
-    finally:
-        second.kill()
-    assert second.returncode == 0, said
-    assert said.count("Refunding 39.9 for order 42") == approved
-    assert said.count("Email:") == 1 and "Friday" in said
+        signal.signal(signal.SIGINT, before)
+    assert capsys.readouterr().out.endswith("Stopping.\n")
+    assert len(DBOS.list_workflows(name=OFFER)) == 1
+
+
+def test_what_can_not_be_offered(start):
+    with pytest.raises(ConfigError, match="isn't a DBOS workflow"):
+        offer(lambda text: text)
+    for function in (lambda: 1, lambda text, more: 1):
+        with pytest.raises(ConfigError, match="one argument"):
+            offer(DBOS.workflow(name=f"bad{function.__code__.co_argcount}")(function))
+
+
+def test_importing_does_not_change_the_version_of_a_program(tmp_path):
+    """DBOS only goes on with workflows of the same version."""
+    code = """
+from dbos import DBOS
+{}
+config = {{"name": "app", "system_database_url": "sqlite:///{}.db", "run_admin_server": False}}
+DBOS(config={{**config, "log_level": "ERROR"}})
+@DBOS.workflow()
+def w(): ...
+DBOS.launch()
+print(DBOS.application_version)
+DBOS.destroy()
+"""
+    versions = {
+        subprocess.run(
+            [sys.executable, "-c", code.format(line, name)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for name, line in (("a", ""), ("b", "import agentcrux.workflows"))
+    }
+    assert len(versions) == 1 and versions != {""}
 
 
 def test_without_the_extra():
     code = (
         "import sys; sys.modules['dbos'] = None\n"
         "import agentcrux as a\n"
-        "try: import agentcrux.dbos\n"
+        "try: import agentcrux.workflows\n"
         "except a.MissingDependencyError as e: print(e)\n"
     )
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert 'pip install "agentcrux[dbos]"' in result.stdout, result.stderr
+
+
+def test_the_old_name_still_works():
+    with pytest.warns(DeprecationWarning, match="agentcrux.workflows"):
+        old = importlib.import_module("agentcrux.dbos")
+    assert old.agent_step is agent_step

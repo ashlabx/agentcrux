@@ -122,6 +122,8 @@ Use only the parts you need. Each one works on its own.
 | [**Models**](python/docs/models.md) | Claude, OpenAI, Gemini, Amazon Bedrock and [local models](python/docs/models.md#local-models), with streaming, structured output and fallbacks |
 | [**Tools**](python/docs/tools.md) | Python functions and MCP servers, with approval for the risky ones |
 | [**Teams**](python/docs/teams.md) | Agents that give work to other agents, in your program or [on other computers](python/docs/teams.md#agents-on-other-computers) through A2A |
+| [**Programs from a config**](python/docs/apps.md) | Describe agents in a file, chat with them in the terminal, and approve what they do (experimental) |
+| [**Workflows**](python/docs/workflows.md) | Several steps, with agents among them, that go on after a crash without doing things twice (experimental) |
 | [**Code execution**](python/docs/code-execution.md) | Python that a model wrote, run in a Docker sandbox without access to your files or the internet |
 | [**Conversations**](python/docs/conversations.md) | Saved chats that can be continued later |
 | [**Long chats**](python/docs/conversations.md#long-conversations) | Older messages are dropped or summarized to stay within a size |

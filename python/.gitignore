@@ -10,3 +10,5 @@ conversations.db*
 memories.db*
 .coverage*
 knowledge.db*
+workflows.db*
+examples/incident/shop.json

@@ -1,0 +1,234 @@
+"""Steps of a workflow that aren't repeated after a crash."""
+
+import functools
+import inspect
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, ParamSpec, TypeVar, cast, overload
+
+from dbos import DBOS
+from pydantic import BaseModel
+from pydantic_core import to_jsonable_python
+
+from .._telemetry import workflow_step
+from ..conversations import ConversationProvider
+from ..errors import (
+    ConfigError,
+    ConversationConflictError,
+    LLMUnavailableError,
+    ToolBlocked,
+)
+from ..llm import LLMProvider, Message, ToolCall, Usage
+from ..tools import LATER, RUN_AGAIN, Decision, Edit, Reject, Respond, run_tools
+from ..tools.runner import Tools
+from .questions import make_question, wait_for_answers
+
+P = ParamSpec("P")
+R = TypeVar("R")
+
+MARK = "agentcrux"
+"""In what the first half of each step leaves in DBOS, so that other programs can tell it apart."""
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    """What agent_step() returns."""
+
+    text: str
+    output: Any
+    """The parsed reply, when output_schema was given."""
+    usage: Usage
+    """Tokens used. Replies from before a crash aren't counted."""
+    cost: float | None
+    """Cost of the same replies, when the LLM config has `pricing`."""
+    conversation_id: str
+    """Where the agent's messages are, in `chats`."""
+
+
+def agent_step(
+    llm: LLMProvider,
+    messages: str | Sequence[Message],
+    tools: Tools,
+    *,
+    chats: ConversationProvider,
+    name: str = "agent",
+    **options: Any,
+) -> AgentResult:
+    """run_tools() for use in a DBOS workflow. Call it from the workflow, not from a step.
+
+    After a crash the agent goes on where it was. If a tool may have run already, and
+    isn't repeatable, the workflow waits for an answer(). It also waits when a tool needs
+    approval, unless you pass `approve`.
+
+    chats    where to keep the agent's messages. They must outlast a crash, so use one
+             that saves to disk
+    name     what to call the agent in DBOS and in questions
+
+    The remaining arguments are the same as for run_tools(), except `save` and `decisions`.
+    """
+    if taken := {"save", "decisions"} & options.keys():
+        raise ConfigError(f"agent_step() does this itself: {', '.join(sorted(taken))}")
+    _check_in_workflow("agent_step()")
+    schema = options.get("output_schema")
+    options["approve"] = options.get("approve") or (lambda call: LATER)
+
+    def start() -> dict[str, str]:
+        id = f"{DBOS.workflow_id}/{name}-{DBOS.step_id}"
+        chat = chats.load(id)
+        if not chat.messages:
+            first = [Message.user(messages)] if isinstance(messages, str) else list(messages)
+            chats.save(chat, first)
+        return {MARK: "agent", "conversation": id}
+
+    def go_on(decisions: Mapping[str, Decision]) -> dict[str, Any]:
+        chat = chats.load(id)
+        if not chat.messages:
+            raise ConfigError(
+                f"conversation {id!r} is gone, so it isn't known what the agent did. "
+                "Use a conversation provider that saves to disk"
+            )
+        if not chat.unfinished:  # it crashed after the answer was saved
+            return {"text": chat.messages[-1].content}
+        token = workflow_step.set((str(DBOS.workflow_id), name))
+        try:
+            run = run_tools(
+                llm,
+                chat.messages,
+                tools,
+                save=lambda messages: chats.save(chat, messages),
+                decisions=decisions,
+                **options,
+            )
+        finally:
+            workflow_step.reset(token)
+        return {
+            "text": run.text,
+            "usage": run.usage.model_dump(),
+            "cost": run.cost,
+            "questions": [
+                make_question(f"{DBOS.step_id}/{call.id}", name, call) for call in run.pending
+            ],
+        }
+
+    id = DBOS.run_step({"name": f"{name}.start"}, start)["conversation"]
+    decisions: dict[str, Decision] = {}
+    usage: dict[str, int] = {}
+    costs = []
+    while True:
+        done = DBOS.run_step(
+            {
+                "name": name,
+                # Repeating it is safe, as it goes on from what was saved.
+                "retries_allowed": True,
+                "max_attempts": 4,
+                "interval_seconds": 1,
+                "should_retry": lambda error: isinstance(
+                    error, LLMUnavailableError | ConversationConflictError
+                ),
+            },
+            go_on,
+            decisions,
+        )
+        for kind, count in done.get("usage", {}).items():
+            usage[kind] = usage.get(kind, 0) + count
+        if done.get("cost") is not None:
+            costs.append(done["cost"])
+        if not done.get("questions"):
+            break
+        decisions = wait_for_answers(done["questions"])
+    return AgentResult(
+        text=done["text"],
+        output=_parse(done["text"], schema),
+        usage=Usage(**usage),
+        cost=sum(costs) if costs else None,
+        conversation_id=id,
+    )
+
+
+@overload
+def run_once(function: Callable[P, R], /) -> Callable[P, R]: ...
+@overload
+def run_once(*, needs_approval: bool = False) -> Callable[[Callable[P, R]], Callable[P, R]]: ...
+def run_once(function: Any = None, /, *, needs_approval: bool = False) -> Any:
+    """Make a function a DBOS step that is never repeated without asking.
+
+    If the program stops while it runs, the workflow waits for an answer(). RUN_AGAIN
+    runs it, Respond(text) uses the text as its result, and Reject(reason) or False
+    raises ToolBlocked in the workflow.
+
+    With @run_once(needs_approval=True) it also waits before it runs. True runs it,
+    Edit(...) runs it with other arguments, and the other answers do the same as above.
+    """
+    if function is None:
+        return lambda function: _run_once(function, needs_approval)
+    return _run_once(function, needs_approval)
+
+
+def _run_once(function: Callable[P, R], needs_approval: bool) -> Callable[P, R]:
+    name = getattr(function, "__name__", type(function).__name__)
+    if inspect.iscoroutinefunction(function):
+        raise ConfigError(f"run_once() doesn't support async functions yet: {name}")
+
+    def ask(args: Any, kwargs: Any, interrupted: bool) -> dict[str, Any]:
+        arguments = inspect.signature(function).bind(*args, **kwargs).arguments
+        shown = to_jsonable_python(dict(arguments), fallback=str)
+        call = ToolCall(id="", name=name, arguments=shown, interrupted=interrupted)
+        return {"question": make_question(str(DBOS.step_id), name, call)}
+
+    def blocked(decision: Decision) -> ToolBlocked:
+        return ToolBlocked(
+            decision.reason if isinstance(decision, Reject) else f"{name} was declined"
+        )
+
+    @functools.wraps(function)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        if needs_approval:
+            asked = DBOS.run_step(
+                {"name": f"{name}.approval"},
+                lambda: {MARK: "approval", **ask(args, kwargs, False)},
+            )
+            (decision,) = wait_for_answers([asked["question"]]).values()
+            if isinstance(decision, Respond):
+                return decision.text
+            if isinstance(decision, Edit):
+                args, kwargs = (), decision.arguments
+            elif decision is not True:
+                raise blocked(decision)
+        while True:
+            # DBOS runs start() only if it isn't on record yet. If it is, and the step
+            # itself isn't, then the program stopped in between.
+            first_time = False
+
+            def start() -> dict[str, str]:
+                nonlocal first_time
+                first_time = True
+                return {MARK: "step"}
+
+            def step() -> dict[str, Any]:
+                if first_time:  # noqa: B023
+                    return {"result": function(*args, **kwargs)}  # noqa: B023
+                return ask(args, kwargs, True)  # noqa: B023
+
+            DBOS.run_step({"name": f"{name}.start"}, start)
+            done = DBOS.run_step({"name": name}, step)
+            if "question" not in done:
+                return done["result"]
+            (decision,) = wait_for_answers([done["question"]]).values()
+            if isinstance(decision, Respond):
+                return decision.text
+            if decision is not RUN_AGAIN:
+                raise blocked(decision)
+
+    return cast(Callable[P, R], wrapper)
+
+
+def _check_in_workflow(what: str) -> None:
+    if DBOS.workflow_id is None or DBOS.step_status is not None:
+        raise ConfigError(f"{what} must be called from a DBOS workflow, and not from a step")
+
+
+def _parse(text: str, schema: dict[str, Any] | type[BaseModel] | None) -> Any:
+    if schema is None:
+        return None
+    return schema.model_validate_json(text) if isinstance(schema, type) else json.loads(text)

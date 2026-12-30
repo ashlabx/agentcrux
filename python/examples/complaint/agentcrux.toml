@@ -1,0 +1,43 @@
+# Six agents handle a complaint, and a person approves the refund. See workflow.py.
+#
+#   pip install "agentcrux[anthropic,dbos,otel]"
+#   agentcrux run examples/complaint
+
+name = "complaint"
+model = "anthropic:claude-opus-5-6"
+
+# --- these three look into it at the same time
+
+[agents.order_agent]
+instructions = "Look up the order. State the facts in one sentence."
+tools = ["find_order"]
+
+[agents.policy_agent]
+instructions = "Find the shop's rule for this. State it in one sentence, and don't decide the case."
+tools = ["read_policy"]
+
+[agents.customer_agent]
+instructions = "Look up the customer's earlier claims. State the facts in one sentence."
+tools = ["find_claims"]
+
+# --- then these, one after the other
+
+[agents.decision_agent]
+instructions = """
+Decide about the complaint, and refund the customer if the shop's rules allow it. Then say in one
+or two sentences what was done.
+"""
+tools = ["refund"]
+approval = ["refund"]
+
+[agents.writer]
+instructions = """
+Write a short, friendly reply to the customer. Promise nothing that wasn't done. Reply with the
+email's text only.
+"""
+
+[agents.reviewer]
+instructions = """
+Check a reply to a customer. It's good if it is friendly, answers everything the customer asked,
+and matches what was done. If not, say what to improve.
+"""

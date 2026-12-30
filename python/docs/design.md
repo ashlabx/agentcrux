@@ -24,7 +24,13 @@ Every layer has the same shape:
 | `<name>_provider.py` | One implementation of that class |
 | `factory.py` | `get_<layer>_provider(config)`, which picks a provider by name |
 
-`agentcrux.dbos` isn't a layer. It connects agents to a [workflow](workflows.md) library.
+Three folders aren't layers:
+
+| Folder | What it does |
+| --- | --- |
+| `workflows` | Agents in [workflows](workflows.md) of DBOS, which survive a crash |
+| `app` | [Programs from a config](apps.md), built on `workflows` |
+| `cli` | The `agentcrux` command, built on `app` and `evaluation` |
 
 ## Hooks
 
