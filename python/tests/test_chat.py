@@ -6,6 +6,7 @@ import contextlib
 import sqlite3
 import subprocess
 import sys
+import time
 
 import pytest
 from dbos import DBOS
@@ -93,6 +94,57 @@ def test_what_an_agent_does_is_shown_once(folder, typed, capsys, monkeypatch):
     assert "\n[pay]\n" in out
     assert "\nclerk: Pai [cut off, and starts again]\n\nclerk: Paid 5.\n" in out
     assert out.count("Paid 5.") == 1
+
+
+def slow(llm, seconds, monkeypatch):
+    whole = llm._stream
+
+    def stream(request):
+        time.sleep(seconds)
+        yield from whole(request)
+
+    monkeypatch.setattr(llm, "_stream", stream)
+
+
+def test_it_says_that_a_slow_model_is_thinking(folder, typed, capsys, monkeypatch):
+    app = clerk([pay()], "Paid 5.")
+    slow(app.agents["clerk"].llm, 2.5, monkeypatch)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    typed("Pay 5", "y")
+    talk(app)
+    out = capsys.readouterr().out
+    before, asked, after = out.partition("\nclerk wants to run pay:")
+    line = "clerk is thinking... 2 s"
+    assert "\rclerk is thinking... 1 s\r" + line in before
+    gone = "\r" + " " * len(line) + "\r"
+    assert asked and before.endswith(gone)  # nothing is left of it
+    assert line + gone + "\nclerk: Paid 5.\n" in after
+
+
+def test_a_file_gets_no_thinking_line(folder, typed, capsys, monkeypatch):
+    app = clerk("Hi.")
+    slow(app.agents["clerk"].llm, 1.5, monkeypatch)
+    typed("Hello")
+    talk(app)
+    out = capsys.readouterr().out
+    assert "clerk: Hi." in out and "thinking" not in out and "\r" not in out
+
+
+def test_no_thinking_line_while_a_tool_runs(folder, typed, capsys, monkeypatch):
+    app = clerk([pay()], "Paid 5.")
+    tool = next(tool for tool in app.agents["clerk"].tools if tool.name == "pay")
+    whole = tool.function
+
+    def function(*args, **kwargs):
+        time.sleep(1.5)
+        return whole(*args, **kwargs)
+
+    monkeypatch.setattr(tool, "function", function)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    typed("Pay 5", "y")
+    talk(app)
+    out = capsys.readouterr().out
+    assert "[pay]" in out and "clerk: Paid 5." in out and "thinking" not in out
 
 
 def test_a_workflow_shows_only_its_result(folder, typed, capsys):

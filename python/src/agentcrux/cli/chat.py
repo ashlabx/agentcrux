@@ -3,6 +3,7 @@
 import contextlib
 import json
 import secrets
+import sys
 import time
 from collections.abc import Callable
 from typing import Any
@@ -69,6 +70,11 @@ class _Live:
         self._read = 0
         self.text = ""
         """What the line that is being written has so far."""
+        self._tools: set[str] = set()
+        """The calls that are running."""
+        self._waiting = ""
+        """The line that says how long the model has been thinking."""
+        self.start_waiting()
 
     def update(self, quiet: bool = False) -> None:
         """Show what is new. If `quiet`, only skip it."""
@@ -77,6 +83,12 @@ class _Live:
             for entry in entries:
                 self._read += 1
                 for event in self._reader.read(entry):
+                    if event.call:
+                        change = (
+                            self._tools.add if event.type == "tool_start" else self._tools.discard
+                        )
+                        change(event.call.id)
+                    self.start_waiting()
                     # A workflow can have many agents. Its result is what counts.
                     if event.agent != self._name or quiet:
                         continue
@@ -88,13 +100,35 @@ class _Live:
                         self.end_line()
                         print(f"[{_plain(event.call.name)}]", flush=True)
 
+    def start_waiting(self) -> None:
+        """Count the time from now."""
+        self._since = time.monotonic()
+
+    def show_waiting(self) -> None:
+        """Say that the model is thinking, if nothing else has been shown for a while."""
+        seconds = int(time.monotonic() - self._since)
+        # A tool may print something itself, and a file or a pipe can't take a line back.
+        if seconds < 1 or self.text or self._tools or not sys.stdout.isatty():
+            return
+        line = f"{self._name} is thinking... {seconds} s"
+        if line != self._waiting:
+            print(f"\r{line}", end="", flush=True)
+            self._waiting = line
+
+    def _stop_waiting(self) -> None:
+        if self._waiting:
+            print(f"\r{' ' * len(self._waiting)}\r", end="", flush=True)
+        self._waiting = ""
+
     def end_line(self, note: str = "") -> None:
+        self._stop_waiting()
         if self.text:
             print(note, flush=True)
         self.text = ""
 
     def _show(self, text: str) -> None:
         if not self.text:
+            self._stop_waiting()
             print(f"\n{self._name}: ", end="")
         print(_plain(text), end="", flush=True)
         self.text += text
@@ -137,6 +171,8 @@ def _follow(id: str, again: bool = False) -> None:
                     return
                 answer(question, decision)
                 answered.add(key)
+                live.start_waiting()
+        live.show_waiting()
         time.sleep(0.1)
 
 
