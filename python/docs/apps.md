@@ -109,12 +109,105 @@ Examples:
 | --- | --- |
 | `name` | The program's name. By default, its folder's |
 | `model` | For all agents: `provider:model`, or a name from `models` |
-| `[models.fast]` | A model with settings, such as `pricing`, as in [Models](models.md) |
-| `[agents.NAME]` | `instructions`, and if you like `about`, `model`, `tools`, `approval` and `max_rounds` |
+| `[models.fast]` | A model with settings, such as `pricing`, or with [others to fall back on](#a-second-model-when-the-first-fails) |
+| `[agents.NAME]` | An agent, as below |
+| `[tools.NAME]` | [Tools from a server](#tools-from-a-server) |
+| `[context]` | [Shorten long conversations](#long-conversations) |
+| `[metrics]`, `[observability]` | Where to send totals and traces, as in [Telemetry](telemetry.md) |
+
+An agent needs `instructions` or `instructions_file`. The rest is up to you:
+
+| Setting | Meaning |
+| --- | --- |
+| `instructions_file` | A text file with the instructions, such as `"writer.md"` |
+| `about` | What to send it. This is shown before a chat |
+| `model` | If it shouldn't use the one for all agents |
+| `tools` | Functions in `tools.py`, and names from `[tools]` |
+| `approval` | Which of those functions must wait for a person |
+| `output` | A pydantic model in `tools.py`. The agent then answers with one, instead of with text |
+| `before`, `after` | Functions in `tools.py` that run [around each tool](#checks-around-each-tool) |
+| `max_rounds` | How often it may call its model for one task. By default, 10 |
+| `timeout` | Seconds that each tool may take. By default, 60 |
+| `max_result_chars` | Longer results of tools are shortened. By default, 50,000 |
+| `parallel` | `false` runs its tools one after the other |
+| `record_content` | `true` also puts what goes into tools, and what comes out, into telemetry |
 
 - **Another model for a while:** set `AGENTCRUX_MODEL`, such as to `fast`. All agents then use it.
 - **Keys** don't belong in this file. They come from the environment.
 - **Approval** can only be added here. A tool with `needs_approval=True` in the code always waits.
+
+### Tools from a server
+
+Agents can use the tools of [MCP servers](tools.md#tools-from-mcp-servers), and give tasks to
+[agents on other computers](teams.md#agents-on-other-computers):
+
+```toml
+[tools.files]
+provider = "mcp"
+command = ["npx", "-y", "@modelcontextprotocol/server-filesystem", "./reports"]
+only = ["read_text_file", "write_file"]
+trusted = ["read_text_file"]
+
+[tools.tickets]
+provider = "mcp"
+url = "https://tickets.example.com/mcp"
+headers = {Authorization = "Bearer ${TICKETS_TOKEN}"}
+
+[agents.clerk]
+instructions = "You help with tickets."
+tools = ["files", "tickets"]
+```
+
+- **They all wait for a person**, except for those in `trusted`. For `provider = "a2a"`, that is
+  `true` or `false`.
+- **`${TICKETS_TOKEN}`** is replaced by that environment variable. This works only in `[tools]`.
+- **Two servers with a tool of the same name** need a `prefix`, such as `prefix = "files_"`.
+- They need the `mcp` or the `a2a` extra.
+
+### Long conversations
+
+By default, a conversation is always sent whole, until it is too long for the model. This leaves
+out the oldest messages before that:
+
+```toml
+[context]
+max_tokens = 100_000
+```
+
+With `provider = "summarize"`, a model sums them up instead. `model = "fast"` says which one. What
+is saved stays whole. See [Conversations](conversations.md#long-conversations).
+
+### A second model when the first fails
+
+```toml
+model = "main"
+
+[models.main]
+provider = "fallback"
+providers = [
+    {provider = "anthropic", model = "claude-opus-5-6"},
+    {provider = "openai", model = "qwen3:1.7b", base_url = "http://localhost:11434/v1"},
+]
+```
+
+The second one here is a [local model](models.md#local-models).
+
+### Checks around each tool
+
+With `before = "check_limit"` and `after = "hide_names"`, in `tools.py`:
+
+```python
+from agentcrux import ToolBlocked, ToolResult
+
+
+def check_limit(call):
+    if call.name == "pay_back" and call.arguments["amount"] > 500:
+        raise ToolBlocked("More than 500 dollars must be paid by hand")
+
+
+def hide_names(call, result):
+    return ToolResult(output=str(result.output).replace("Ada", "[name]"), error=result.error)
+```
 
 ## Good to know
 
