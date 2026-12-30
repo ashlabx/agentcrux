@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 
 from pydantic import ValidationError
 
-from .._telemetry import agent_tag, in_own_context
+from .._telemetry import agent_tag, in_own_context, workflow_tag
 from ..config import LLMLayerConfig, Pricing
 from ..errors import ConfigError, LLMOutputError
 from ..metrics import MetricsProvider, NoopMetricsProvider
@@ -153,6 +153,7 @@ class LLMBackend(LLMProvider):
             with self.observability.start_span(
                 "llm.call",
                 **self.tags,
+                **workflow_tag(),
                 streaming=streaming,
                 message_count=len(request.messages),
                 tool_count=len(request.tools or []),

@@ -1,0 +1,169 @@
+"""Chatting in the terminal. `typed` stands for the person, and then presses Ctrl-D."""
+
+# ruff: noqa: F811  (a fixture has the name of its import)
+
+import contextlib
+import logging
+import sqlite3
+import sys
+
+import pytest
+from dbos import DBOS
+from test_app import folder, lambda_named  # noqa: F401
+
+from agentcrux import ToolCall
+from agentcrux.app import App, run_once
+from agentcrux.cli import main
+from agentcrux.config import LLMLayerConfig
+from agentcrux.llm import MockLLMProvider
+from agentcrux.terminal import chat
+
+
+@pytest.fixture
+def typed(monkeypatch):
+    def typed(*lines):
+        left = iter(lines)
+
+        def reply(prompt=""):
+            print(prompt, end="")
+            try:
+                line = next(left)
+            except StopIteration:
+                raise EOFError from None
+            print(line)
+            return line
+
+        monkeypatch.setattr("builtins.input", reply)
+
+    yield typed
+    logging.getLogger("dbos").handlers.clear()  # it keeps the output that this test captures
+
+
+def clerk(*replies):
+    """The program with only this agent, which says these things."""
+    app = App.from_config()
+    del app.agents["boss"]
+    app.agents["clerk"].llm = MockLLMProvider(LLMLayerConfig(provider="mock"), replies=replies)
+    return app
+
+
+def pay(amount=5):
+    return ToolCall(id=f"pay{amount}", name="pay", arguments={"amount": amount})
+
+
+def test_a_chat_with_an_approval(folder, typed, capsys):
+    app = clerk([pay()], "Paid 5.", "You are welcome.")
+    typed("Pay 5", "what?", "yes", "", "Thanks")
+    app.chat()
+    out = capsys.readouterr().out
+    assert "clerk: Ask the clerk." in out
+    assert "clerk wants to run pay:\n  amount: 5.0\n" in out
+    assert out.count("Run it?") == 2  # as "what?" is no answer
+    assert "clerk: Paid 5." in out and "clerk: You are welcome." in out
+    assert out.endswith("Stopping.\n")
+    said = [m.content for m in app.agents["clerk"].llm.requests[-1].messages]
+    assert said == ["Pay 5", "Paid 5.", "Thanks"]
+
+
+@pytest.mark.parametrize(("why", "told"), [("Too much", "Too much"), ("", "declined")])
+def test_saying_no(folder, typed, capsys, why, told):
+    app = clerk([pay()], "Not paid.")
+    typed("Pay 5", "n", why)
+    app.chat()
+    assert "clerk: Not paid." in capsys.readouterr().out
+    assert told in app.agents["clerk"].llm.requests[-1].messages[-1].content
+
+
+def test_a_question_that_is_left_for_later(folder, typed, capsys):
+    app = clerk([pay()], "Paid 5.")
+    with app:
+        typed("Pay 5", "later")
+        chat(app.agents["clerk"].workflow)
+        assert "It goes on waiting" in capsys.readouterr().out
+        typed("y")
+        chat(app.agents["clerk"].workflow)
+    out = capsys.readouterr().out
+    assert "Going on with clerk-" in out and ": Pay 5\n" in out
+    assert "clerk: Paid 5." in out
+
+
+@pytest.mark.parametrize(
+    ("replies", "result", "times"),
+    [(["y", "It went out"], "It went out", 1), (["n"], "sent", 2), (["s"], "failed", 1)],
+)
+def test_a_step_that_was_interrupted(folder, typed, capsys, replies, result, times):
+    sent = []
+
+    @run_once
+    def send(text):
+        sent.append(text)
+        return "sent"
+
+    app = App.from_config()
+
+    @app.workflow
+    def mail(text):
+        return send(text)
+
+    with app:
+        DBOS.start_workflow(mail, "hi").get_result()
+    # As a crash leaves it: it is on record that the step began, and nothing more.
+    with contextlib.closing(sqlite3.connect(folder / "workflows.db")) as db, db:
+        db.execute("UPDATE workflow_status SET status = 'PENDING', output = NULL")
+        db.execute("DELETE FROM operation_outputs WHERE function_name = 'send'")
+    typed(*replies)
+    app.chat()
+    out = capsys.readouterr().out
+    assert 'send was interrupted, and may have run already:\n  text: "hi"' in out
+    assert result in out and len(sent) == times
+
+
+def test_choosing_a_workflow(folder, typed, capsys):
+    app = App.from_config()
+    for name in ("double", "broken"):
+        app.workflow(lambda_named(name))
+    typed("3", "1", "x")
+    app.chat()
+    out = capsys.readouterr().out
+    assert "1. double\n2. broken\n" in out and out.count("Which one?") == 2
+
+
+def test_a_run_that_fails_does_not_end_the_chat(folder, typed, capsys):
+    app = App.from_config()
+
+    @app.workflow
+    def number(text):
+        return {"number": int(text)}
+
+    typed("x", "7")
+    app.chat()
+    out = capsys.readouterr().out
+    assert "number failed: invalid literal" in out and 'number: {"number": 7}' in out
+
+
+def test_a_model_can_not_hide_what_it_asks_for(folder, typed, capsys):
+    """Codes for the terminal could wipe out the real arguments, and show others."""
+    hidden = ToolCall(id="1", name="pay", arguments={"amount\x1b[2K": "\x1b[1A\r5\n\x9b1A\u202e"})
+    typed("Pay", "n", "")
+    clerk([hidden], "Not paid.").chat()
+    out = capsys.readouterr().out
+    assert not {"\x1b", "\x9b", "\r", "\u202e"} & set(out)
+
+
+def test_only_a_terminal_can_chat(folder, monkeypatch):
+    called = []
+
+    class Stop(BaseException):
+        pass
+
+    def stop(code):
+        raise Stop
+
+    monkeypatch.setattr("os._exit", stop)
+    monkeypatch.setattr(App, "chat", lambda self: called.append("chat"))
+    monkeypatch.setattr(App, "serve", lambda self: called.append("serve"))
+    for terminal in (True, False):
+        monkeypatch.setattr(sys.stdin, "isatty", lambda terminal=terminal: terminal, raising=False)
+        with pytest.raises(Stop):
+            main(["run", str(folder)])
+    assert called == ["chat", "serve"]

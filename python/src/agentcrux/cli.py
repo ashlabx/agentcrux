@@ -1,4 +1,4 @@
-"""The agentcrux command: test an agent on questions from your own files."""
+"""The agentcrux command: run agents, and test them on questions from your own files."""
 
 import argparse
 import importlib.util
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import LLMLayerConfig
-from .errors import AgentCruxError, ConfigError
+from .errors import AgentCruxError, ConfigError, MissingDependencyError
 from .evaluation import (
     Case,
     DraftedCases,
@@ -26,6 +26,9 @@ from .llm import LLMProvider, get_llm_provider
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agentcrux", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+
+    run = commands.add_parser("run", help="chat with the agents of an agentcrux.toml")
+    run.add_argument("folder", nargs="?", default=".")
 
     draft = commands.add_parser("draft", help="have a model write test questions from files")
     draft.add_argument("docs", help="a file or folder")
@@ -51,10 +54,27 @@ def main(arguments: list[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")  # Windows can't always show every character
     try:
-        return {"draft": _draft, "review": _review, "check": _check}[options.command](options)
+        return {"run": _run, "draft": _draft, "review": _review, "check": _check}[options.command](
+            options
+        )
     except (AgentCruxError, OSError) as exc:
         print(f"agentcrux: {exc}", file=sys.stderr)
         return 2
+
+
+def _run(options: argparse.Namespace) -> int:
+    try:
+        from .app import load_app
+    except ImportError as exc:
+        raise MissingDependencyError(
+            "agentcrux run needs the 'dbos' extra: pip install \"agentcrux[dbos]\""
+        ) from exc
+    app = load_app(options.folder)
+    # Without a terminal, such as in the background, only other programs can send something.
+    app.chat() if sys.stdin.isatty() else app.serve()
+    sys.stdout.flush()
+    # A run that waits for a person has a thread that never ends. It is all on record.
+    os._exit(0)
 
 
 def _draft(options: argparse.Namespace) -> int:
