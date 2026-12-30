@@ -80,6 +80,7 @@ def refund(order: int, amount: float) -> str:
 
 ```text
 You: Order 42 arrived broken. Please refund it.
+[find_order]
 
 support wants to run refund:
   order: 42

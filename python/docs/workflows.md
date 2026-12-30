@@ -107,6 +107,40 @@ history += chat_messages(run.workflow_id, client=client)  # once it has finished
 `refund(order=42): "Refunded"`. Without it, an agent may think that nothing was, and do it again.
 The record is also there if a run failed or isn't finished.
 
+## Showing what it does
+
+With `stream=True`, others can follow an agent while it works:
+
+```python
+from agentcrux.workflows import run_events
+
+run = DBOS.start_workflow(handle_return, 42)  # with agent_step(..., stream=True) in it
+for event in run_events(run.workflow_id):
+    if event.type == "text":
+        print(event.text, end="", flush=True)
+    elif event.type == "tool_start":
+        print(f"[{event.call.name}]")
+```
+
+| `event.type` | Meaning |
+| --- | --- |
+| `text` | The model wrote some more `event.text` |
+| `discard` | A crash or a lost connection cut its reply off, and it is written again. Remove `event.text` from the end of what you show |
+| `tool_start`, `tool_end` | `event.call` is about to run, or has a result, in `event.result` |
+
+- **It waits** for the next event, and ends when the run does. Then get the result as usual.
+- **It always begins at the start of the run,** also if you ask later or a second time.
+- **From another program,** pass `client=DBOSClient(...)`. In async code, use `arun_events()`.
+- **Agents from a [config](apps.md)** always do this. `agentcrux run` shows it in the terminal.
+- **One run at a time:** an agent that got a task from another one has a run of its own, and shows up
+  as a tool in the first one. Questions aren't among the events: use `open_questions()`.
+- **Answers as data** have no `text` events, only tools.
+- **It is saved** in the same file as the workflow, with what tools were given and the first 2,000
+  characters of what they returned.
+
+**In a web page:** [`web_chat`](../examples/web_chat) sends the events to a browser as server-sent
+events (SSE), in about 100 lines.
+
 ## Good to know
 
 - **Call `agent_step()` from the workflow itself**, not from inside a step.
@@ -121,7 +155,7 @@ The record is also there if a run failed or isn't finished.
 - **When the model can't be reached**, the agent tries again three times before the workflow fails.
 - **`run_once` steps that raise an error** aren't repeated. The error reaches the workflow.
 - **`run.cost`** leaves out what was spent before a crash.
-- **Not yet:** `async` workflows, and streaming.
+- **Not yet:** `async` workflows.
 
 Example: [`refund_workflow.py`](../examples/refund_workflow.py), which you can crash yourself. It
 works offline. [Programs from a config](apps.md) has more.

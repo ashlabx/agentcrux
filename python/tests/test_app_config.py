@@ -307,10 +307,10 @@ app = App.from_config()
 
 def reply(first, last):
     llm = MockLLMProvider()
-    llm.call = lambda request, call=llm.call: call_with(llm, request, first, last)
+    llm._complete = lambda request: answer_with(request, first, last)  # also when it streams
     return llm
 
-def call_with(llm, request, first, last):
+def answer_with(request, first, last):
     done = any(message.role == "tool" for message in request.messages)
     return MockLLMProvider(replies=[last if done else first]).call(request)
 

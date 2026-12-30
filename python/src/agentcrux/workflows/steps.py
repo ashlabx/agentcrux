@@ -22,11 +22,22 @@ from ..errors import (
     ToolBlocked,
 )
 from ..llm import LLMProvider, Message, ToolCall, Usage
-from ..tools import LATER, RUN_AGAIN, Decision, Edit, Reject, Respond, ToolProvider, run_tools
+from ..tools import (
+    LATER,
+    RUN_AGAIN,
+    Decision,
+    Edit,
+    Reject,
+    Respond,
+    ToolProvider,
+    run_tools,
+    stream_tools,
+)
 from ..tools.function_tool import FunctionTool
-from ..tools.runner import Tools
+from ..tools.runner import ToolRun, Tools
 from .questions import make_question, wait_for_answers
 from .record import done_by_agent, entry
+from .streaming import Writer
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -78,6 +89,7 @@ def agent_step(
     *,
     chats: ConversationProvider,
     name: str = "agent",
+    stream: bool = False,
     **options: Any,
 ) -> AgentResult:
     """run_tools() for use in a DBOS workflow. Call it from the workflow, not from a step.
@@ -89,6 +101,8 @@ def agent_step(
     chats    where to keep the agent's messages. They must outlast a crash, so use one
              that saves to disk
     name     what to call the agent in DBOS and in questions
+    stream   whether run_events() can show what it does while it works. Text comes only
+             without an output_schema. It is shown before an `after` hook of the LLM sees it
 
     The remaining arguments are the same as for run_tools(), except `save` and `decisions`.
     """
@@ -129,15 +143,27 @@ def agent_step(
         if not chat.unfinished:  # it crashed after the answer was saved
             return {"text": chat.messages[-1].content, "done": done()}
         token = workflow_step.set((str(DBOS.workflow_id), name))
+        writer = Writer(name, id, chat.messages[before:]) if stream else None
+
+        def save(messages: list[Message]) -> None:
+            if writer:
+                writer.before_save()
+            chats.save(chat, messages)
+            if writer:
+                writer.after_save(messages[before:])
+
+        more = {**options, "save": save, "decisions": decisions}
         try:
-            run = run_tools(
-                llm,
-                chat.messages,
-                tools,
-                save=lambda messages: chats.save(chat, messages),
-                decisions=decisions,
-                **options,
-            )
+            if writer:
+                for event in stream_tools(llm, chat.messages, tools, **more):
+                    if event.type != "text" or schema is None:
+                        writer.event(event)
+                run = cast(ToolRun, event.run)
+                for call in run.pending:
+                    if call.name in helpers:
+                        writer.call("tool_start", call)
+            else:
+                run = run_tools(llm, chat.messages, tools, **more)
         finally:
             workflow_step.reset(token)
         return {

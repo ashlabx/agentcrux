@@ -31,6 +31,7 @@ from .questions import Question, answer, open_questions
 from .record import chat_messages
 from .serving import OFFER, offer, serve
 from .steps import MARK, AgentResult, agent_step, run_once
+from .streaming import RunEvent, arun_events, run_events
 
 __all__ = [
     "DBOS",
@@ -39,11 +40,14 @@ __all__ = [
     "OFFER",
     "AgentResult",
     "Question",
+    "RunEvent",
     "agent_step",
     "answer",
+    "arun_events",
     "chat_messages",
     "offer",
     "open_questions",
+    "run_events",
     "run_once",
     "serve",
 ]
