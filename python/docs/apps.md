@@ -7,7 +7,10 @@ chat with them in the terminal. Runs survive a crash, and risky tools wait for y
 
 ```sh
 pip install "agentcrux[anthropic,dbos,otel]"
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
+
+This is for Claude. For another model, see [Models](models.md) for its extra and its key.
 
 ## One agent
 

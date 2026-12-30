@@ -55,6 +55,9 @@ Each layer has a folder in `python/src/agentcrux`, and most are built the same w
 | `factory.py` | `get_<layer>_provider()`, which picks a provider from the config |
 | `hooks.py` | Running the user's own code before and after each call |
 
+The folders `workflows`, `app` and `cli` are built on the layers, and have no providers.
+[How it is built](python/docs/design.md) says more.
+
 To add a provider, write its file, name it in `factory.py`, and add an extra to `pyproject.toml` if
 it needs a package. Check that the package's license allows use in an Apache-2.0 project.
 
