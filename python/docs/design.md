@@ -23,6 +23,7 @@ Every layer has the same shape:
 | `base.py` | The abstract base class and its data types |
 | `<name>_provider.py` | One implementation of that class |
 | `factory.py` | `get_<layer>_provider(config)`, which picks a provider by name |
+| `hooks.py` | Your own code before and after each call, in most layers. See [Hooks](#hooks) |
 
 Three folders aren't layers:
 

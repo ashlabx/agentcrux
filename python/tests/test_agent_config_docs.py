@@ -19,7 +19,12 @@ from agentcrux.app.config import (
     DocumentsConfig,
     MemoryConfig,
 )
-from agentcrux.config import LLMLayerConfig, MetricsLayerConfig, ObservabilityLayerConfig
+from agentcrux.config import (
+    EmbeddingLayerConfig,
+    LLMLayerConfig,
+    MetricsLayerConfig,
+    ObservabilityLayerConfig,
+)
 from agentcrux.tools.a2a_provider import A2AToolProvider
 from agentcrux.tools.mcp_provider import McpToolProvider
 
@@ -56,6 +61,7 @@ def settings(source):
         ("Agents on other computers", A2AToolProvider),
         ("Documents", DocumentsConfig),
         ("Memory", MemoryConfig),
+        ("Search by meaning", EmbeddingLayerConfig),
         ("Code", CodeConfig),
         ("Context", ContextConfig),
         ("Telemetry", MetricsLayerConfig),
@@ -107,6 +113,9 @@ def test_the_complete_example(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     (config,) = blocks(section("Complete example"), "toml")
     (tools,) = blocks(section("Complete example"), "python")
+    example = Path(__file__).parent.parent / "examples/support"
+    assert config == (example / "agentcrux.toml").read_text(encoding="utf-8")
+    assert tools == (example / "tools.py").read_text(encoding="utf-8")
     # Something may listen for traces on this computer.
     text = f'observability.provider = "noop"\n{config}'
     (tmp_path / "agentcrux.toml").write_text(text, encoding="utf-8")

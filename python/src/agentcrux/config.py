@@ -64,7 +64,7 @@ class LLMLayerConfig(BaseModel):
     record_content: bool = False
     """Also record prompts and replies in telemetry. They may hold private data."""
     request_options: dict[str, Any] = Field(default_factory=dict)
-    """Extra arguments for the vendor's API, e.g. {"temperature": 0.2}."""
+    """Extra arguments for the vendor's API, e.g. {"temperature": 0.2} if the model allows it."""
     extra: dict[str, Any] = Field(default_factory=dict)
     """Provider-specific settings; see each provider's docstring."""
     providers: list["LLMLayerConfig"] = Field(default_factory=list)

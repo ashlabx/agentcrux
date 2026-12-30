@@ -90,6 +90,7 @@ python assistant.py "And if I hadn't used it?"
 
 It should say no, and then yes, within 30 days. The second question only makes sense because it
 remembers the first. A small local model can take up to a minute to answer; Claude takes a few seconds.
+It can also be less clear, such as "Yes, if it's unused" for the first question.
 
 To start a new chat, delete `conversations.db`.
 

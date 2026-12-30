@@ -1,10 +1,65 @@
 # agentcrux
 
-Build AI agents in Python on your own computer, and see what they do: every model call, tool call,
-token and cost can be recorded, with no extra service to run.
+**Describe your AI agents in a file, and run them on your own computer.** You mark what is risky,
+and they ask you before they do it. If the program crashes halfway through a payment, they ask you what
+happened instead of simply paying again. Every model call, tool call, token and cost can be recorded,
+with no extra service to run.
 
 > **Early version.** It works, but updates may change how things are used, so your code may need
 > small changes when you upgrade.
+
+## What it looks like
+
+This is `agentcrux.toml`:
+
+```toml
+name = "support"
+model = "anthropic:claude-opus-5-6"
+
+[tools.handbook]             # search the files in this folder
+provider = "documents"
+folder = "handbook"
+
+[agents.support]
+instructions = "You help customers. Check the handbook before you refund something."
+tools = ["handbook", "find_order", "refund"]   # the last two are Python functions in tools.py
+approval = ["refund"]        # ask me first
+```
+
+Install it with what this example needs. If `pip` refuses, [use uv](#start-here):
+
+```sh
+pip install "agentcrux[anthropic,dbos]"
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+Then `agentcrux run` starts a chat in the terminal:
+
+```text
+You: Order 42 arrived broken. Please refund it.
+
+support wants to run refund:
+  order: 42
+  amount: 19.9
+Run it? [y]es, [n]o, [l]ater: y
+
+support: I've refunded the full 19.90 dollars for order 42. I'm sorry that it arrived broken.
+```
+
+`agentcrux test` checks what your agents do, without paying or sending anything:
+
+```toml
+[results]
+refund = "Refunded"          # what the test uses instead of a real refund
+
+[[tests]]
+message = "Order 42 arrived broken. Please refund it."
+calls.refund = {order = 42, amount = 19.9}
+```
+
+**Try it:** [the whole example](https://github.com/ashlabx/agentcrux/tree/main/python/examples/support) ·
+[every setting](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-config.md) · [tests](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-tests.md). This part is
+experimental. You can also use everything from plain Python, as below.
 
 ## What you can do with it
 
@@ -135,6 +190,7 @@ For OpenAI, set `OPENAI_API_KEY`. The [models page](https://github.com/ashlabx/a
 - [Programs from a config](https://github.com/ashlabx/agentcrux/blob/main/python/docs/apps.md): describe your agents in a file, and chat with them in the terminal
   (experimental)
 - [Agent config](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-config.md): every setting of `agentcrux.toml`, with its default (experimental)
+- [Tests for your agents](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-tests.md): what each agent must do, in a file next to its config (experimental)
 - [Workflows](https://github.com/ashlabx/agentcrux/blob/main/python/docs/workflows.md): several steps that survive a crash, with agents among them (experimental)
 - [Code execution](https://github.com/ashlabx/agentcrux/blob/main/python/docs/code-execution.md): let a model run Python in a Docker sandbox
 - [How it is built](https://github.com/ashlabx/agentcrux/blob/main/python/docs/design.md): all layers and providers, and your own code before and after each call

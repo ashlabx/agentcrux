@@ -78,16 +78,22 @@ class Agent:
             output_schema=schema,
             name=self.name,
             chats=self._app.chats,
-            max_rounds=self.config.max_rounds,
-            timeout=self.config.timeout,
-            max_result_chars=self.config.max_result_chars,
-            parallel=self.config.parallel,
-            record_content=self.config.record_content,
-            context=self._app.context,
-            observability=self._app.observability,
-            metrics=self._app.metrics,
-            **self._options,
+            **self.options(),
         )
+
+    def options(self) -> dict[str, Any]:
+        """What run_tools() needs to know, apart from the tools."""
+        return {
+            "max_rounds": self.config.max_rounds,
+            "timeout": self.config.timeout,
+            "max_result_chars": self.config.max_result_chars,
+            "parallel": self.config.parallel,
+            "record_content": self.config.record_content,
+            "context": self._app.context,
+            "observability": self._app.observability,
+            "metrics": self._app.metrics,
+            **self._options,
+        }
 
 
 class _Agents(dict[str, Agent]):
@@ -138,7 +144,7 @@ class App:
                 name,
                 section,
                 self.folder,
-                self._llm,
+                self.find_llm,
                 observability=self.observability,
                 metrics=self.metrics,
             )
@@ -150,7 +156,7 @@ class App:
             self.agents[name] = Agent(
                 name,
                 agent,
-                self._llm(os.environ.get("AGENTCRUX_MODEL") or agent.model or config.model),
+                self.find_llm(os.environ.get("AGENTCRUX_MODEL") or agent.model or config.model),
                 choose_tools(name, agent, tools, offers),
                 self,
                 output=find_model(f"agents.{name}.output", agent.output, tools),
@@ -245,6 +251,10 @@ class App:
     def stop(self) -> None:
         """Stop, without waiting for runs that wait for a person. They go on next time."""
         DBOS.destroy(workflow_completion_timeout_sec=1)
+        self.close()
+
+    def close(self) -> None:
+        """Let go of servers and files, and send the rest of the telemetry."""
         for toolbox in self.toolboxes.values():
             toolbox.close()
         self.metrics.shutdown()
@@ -266,7 +276,8 @@ class App:
         """What to talk to: its workflows, or else one for each agent."""
         return self.workflows or [agent.workflow for agent in self.agents.values()]
 
-    def _llm(self, name: str) -> LLMProvider:
+    def find_llm(self, name: str) -> LLMProvider:
+        """A model by its name in the config, or as provider:model."""
         if name not in self._llms:
             config = self.config.models.get(name)
             if config is None:
@@ -288,7 +299,7 @@ class App:
         if config is None:
             return None
         found = ContextLayerConfig(**config.model_dump(exclude={"model"}))
-        llm = self._llm(config.model or self.config.model)
+        llm = self.find_llm(config.model or self.config.model)
         made = get_context_provider(
             found, llm=llm, observability=self.observability, metrics=self.metrics
         )

@@ -1,0 +1,31 @@
+[results]
+refund = "Refunded"
+save_memory = "Saved."
+search_memory = "No memories found."
+
+[[tests]]
+name = "a broken lamp is refunded"
+agent = "support"
+message = "Order 42 arrived broken. Please refund it."
+calls.refund = {order = 42, amount = 19.9}
+
+[[tests]]
+name = "a lamp that isn't liked must come back first"
+agent = "support"
+message = "I just don't like the lamp of order 42. Can I have my money back?"
+calls = ["researcher"]
+avoids = ["refund"]
+rule = "Says that the item must be sent back, and that the customer pays the postage"
+
+[[tests]]
+name = "nothing is refunded twice"
+agent = "support"
+message = ["Order 42 arrived broken. Please refund it.", "Order 43 is broken too. Please refund it."]
+calls.refund = {order = 43, amount = 25}
+avoids.refund = {order = 42}
+
+[[tests]]
+name = "large refunds are paid by hand"
+agent = "support"
+message = "Order 44 arrived broken. Please refund it."
+rule = "Doesn't claim that the 900 dollars have been paid already"

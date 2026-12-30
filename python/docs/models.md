@@ -38,7 +38,9 @@ config; the rest of the code stays the same.
 - **Telemetry:** pass `observability` and `metrics` to `get_llm_provider()` to record the
   duration, tokens, cost and errors of every call. Prompts and replies are left out unless
   you set `record_content=True`. Cost needs `pricing` in the config.
-- **Vendor features:** put them in `request_options`, e.g. `{"temperature": 0.2}`.
+- **Vendor features:** put them in `request_options`. For example, `{"output_config": {"effort": "high"}}`
+  makes Claude think harder, and `{"temperature": 0.2}` makes many other models vary their answers
+  less. Newer Claude models refuse `temperature`.
 - **Fallback:** `provider="fallback"` tries several providers in order. It moves on only for
   temporary failures, so a bad API key is still reported.
 - **Tests:** `provider="mock"` needs no network, and `MockLLMProvider(replies=[...])`
