@@ -47,7 +47,10 @@ model = "qwen3:1.7b"
 base_url = "http://localhost:11434/v1"
 
 [agents.support]
-instructions = "You help customers. Look up the order first. Refund broken items in full."
+instructions = """
+You help customers. First look up the order, and wait for the result.
+Then refund broken items: exactly the price that you found.
+"""
 tools = ["find_order", "refund"]
 approval = ["refund"]    # ask me first
 ```
