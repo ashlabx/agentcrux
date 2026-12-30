@@ -7,6 +7,7 @@ import sys
 from ..errors import AgentCruxError
 from .evaluate import check_agent, draft_tests, review_tests
 from .run import run_app
+from .test import test_app
 
 __all__ = ["main"]
 
@@ -17,6 +18,11 @@ def main(arguments: list[str] | None = None) -> int:
 
     run = commands.add_parser("run", help="chat with the agents of an agentcrux.toml")
     run.add_argument("folder", nargs="?", default=".")
+
+    test = commands.add_parser("test", help="run the tests in tests.toml, without doing harm")
+    test.add_argument("folder", nargs="?", default=".")
+    test.add_argument("--repeat", type=int, default=1, help="how often to run each test")
+    test.add_argument("--parallel", type=int, default=1, help="how many to run at the same time")
 
     draft = commands.add_parser("draft", help="have a model write test questions from files")
     draft.add_argument("docs", help="a file or folder")
@@ -43,6 +49,7 @@ def main(arguments: list[str] | None = None) -> int:
         sys.stdout.reconfigure(errors="replace")  # Windows can't always show every character
     run_command = {
         "run": run_app,
+        "test": test_app,
         "draft": draft_tests,
         "review": review_tests,
         "check": check_agent,

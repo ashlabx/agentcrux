@@ -2,7 +2,7 @@
 
 import tomllib
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, Self, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -17,6 +17,8 @@ from ..config import (
 from ..errors import ConfigError
 
 FILE = "agentcrux.toml"
+
+M = TypeVar("M", bound=BaseModel)
 
 
 class AgentConfig(BaseModel):
@@ -149,10 +151,14 @@ class AppConfig(BaseModel):
 
 
 def read_config(file: Path) -> AppConfig:
+    return read_toml(file, AppConfig)
+
+
+def read_toml(file: Path, model: type[M]) -> M:
     if not file.is_file():
         raise ConfigError(f"there is no {file.name} in {file.parent}")
     try:
-        return AppConfig(**tomllib.loads(file.read_text(encoding="utf-8")))
+        return model(**tomllib.loads(file.read_text(encoding="utf-8")))
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"{file.name}: {exc}") from exc
     except ValidationError as exc:

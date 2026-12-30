@@ -248,6 +248,11 @@ def hide_names(call, result):
     return ToolResult(output=str(result.output).replace("Ada", "[name]"), error=result.error)
 ```
 
+## Tests
+
+`agentcrux test` sends messages to your agents and checks what they do, without paying or sending
+anything. See [Tests for your agents](agent-tests.md).
+
 ## Good to know
 
 - **After you change `workflow.py`,** unfinished runs don't go on, as their steps may differ. The

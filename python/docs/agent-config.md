@@ -292,7 +292,7 @@ The agent gets a tool named after the section, here `search_handbook`.
 | `about` | text | | What the documents are, so that the model knows when to search |
 | `limit` | number | `6` | How many passages a search returns |
 | `model` | text | | What reads scans and pictures. By default, they are skipped |
-| `embedding` | table | | An [embedding model](embeddings.md), to search by meaning. By default, by word |
+| `embedding` | table | | [Search by meaning](#search-by-meaning). By default, by word |
 | `path` | text | | The file that keeps the index. By default, the section's name and `.db` |
 
 ### Memory
@@ -305,10 +305,40 @@ provider = "memory"
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | `save` | text | `"ask"` | Whether the model may save something: `ask` a person first, `always` or `never` |
-| `embedding` | table | | An [embedding model](embeddings.md), to search by meaning. By default, by word |
+| `embedding` | table | | [Search by meaning](#search-by-meaning). By default, by word |
 | `path` | text | `"memories.db"` | The file that keeps the memories |
 
 Everybody who uses the program shares the same memories.
+
+### Search by meaning
+
+By default, documents and memories are found by their words. With an [embedding
+model](embeddings.md), they are also found by what they mean:
+
+```toml
+[tools.handbook]
+provider = "documents"
+folder = "handbook"
+
+[tools.handbook.embedding]
+provider = "openai"
+model = "text-embedding-3-small"
+```
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `provider` | text | required | `openai`, `gemini` or `bedrock` |
+| `model` | text | | The vendor's name for the model |
+| `dimensions` | number | | How many numbers each vector has, for models that let you choose |
+| `query_prefix` | text | | Put before each search. Many local models need this, and say so in their documentation |
+| `text_prefix` | text | | Put before each text that is searched |
+| `api_key_env` | text | | The environment variable with the key. By default, the vendor's usual one |
+| `base_url` | text | | Another address, such as that of a local model |
+| `max_retries` | number | `2` | How often to try again when the vendor can't be reached |
+| `timeout` | number | | Seconds to wait for the vendor |
+| `price` | number | | The price of a million tokens, to know the cost |
+| `request_options` | table | | More arguments for the vendor's API |
+| `extra` | table | | Settings that only one provider has |
 
 ### Code
 
@@ -420,6 +450,7 @@ def check_call(call):
         raise ToolBlocked("More than 500 dollars must be paid by hand")
 ```
 
-Put your files in a folder `handbook`, and start it with `agentcrux run`.
+Put your files in a folder `handbook`, and start it with `agentcrux run`. To check that it does what
+it should, write some [tests](agent-tests.md).
 
 [Programs from a config](apps.md) · [Workflows](workflows.md) · [All pages](README.md)

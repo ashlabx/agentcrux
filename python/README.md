@@ -135,6 +135,7 @@ For OpenAI, set `OPENAI_API_KEY`. The [models page](https://github.com/ashlabx/a
 - [Programs from a config](https://github.com/ashlabx/agentcrux/blob/main/python/docs/apps.md): describe your agents in a file, and chat with them in the terminal
   (experimental)
 - [Agent config](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-config.md): every setting of `agentcrux.toml`, with its default (experimental)
+- [Tests for your agents](https://github.com/ashlabx/agentcrux/blob/main/python/docs/agent-tests.md): what each agent must do, in a file next to its config (experimental)
 - [Workflows](https://github.com/ashlabx/agentcrux/blob/main/python/docs/workflows.md): several steps that survive a crash, with agents among them (experimental)
 - [Code execution](https://github.com/ashlabx/agentcrux/blob/main/python/docs/code-execution.md): let a model run Python in a Docker sandbox
 - [How it is built](https://github.com/ashlabx/agentcrux/blob/main/python/docs/design.md): all layers and providers, and your own code before and after each call

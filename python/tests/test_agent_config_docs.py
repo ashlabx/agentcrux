@@ -19,7 +19,12 @@ from agentcrux.app.config import (
     DocumentsConfig,
     MemoryConfig,
 )
-from agentcrux.config import LLMLayerConfig, MetricsLayerConfig, ObservabilityLayerConfig
+from agentcrux.config import (
+    EmbeddingLayerConfig,
+    LLMLayerConfig,
+    MetricsLayerConfig,
+    ObservabilityLayerConfig,
+)
 from agentcrux.tools.a2a_provider import A2AToolProvider
 from agentcrux.tools.mcp_provider import McpToolProvider
 
@@ -56,6 +61,7 @@ def settings(source):
         ("Agents on other computers", A2AToolProvider),
         ("Documents", DocumentsConfig),
         ("Memory", MemoryConfig),
+        ("Search by meaning", EmbeddingLayerConfig),
         ("Code", CodeConfig),
         ("Context", ContextConfig),
         ("Telemetry", MetricsLayerConfig),

@@ -155,7 +155,7 @@ def test_metrics(make):
     ask(app)
     counters = {name.partition("{")[0] for name in app.metrics.snapshot()["counters"]}
     assert {"tool.calls", "llm.calls"} <= counters
-    assert app._llm("mock").metrics is app.metrics
+    assert app.find_llm("mock").metrics is app.metrics
 
 
 def test_a_server_whose_tools_wait_unless_trusted(make, monkeypatch):
