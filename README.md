@@ -81,7 +81,8 @@ def refund(order: int, amount: float) -> str:
     return "Refunded"
 ```
 
-**4. Run `agentcrux run`** in that folder. A small model can take up to a minute to answer:
+**4. Run `agentcrux run`** in that folder. This can take from half a minute to two
+minutes, as a small model thinks slowly. A line shows how long it has been thinking:
 
 ```text
 You: Order 42 arrived broken. Please refund it.

@@ -60,7 +60,8 @@ Run it? [y]es, [n]o, [l]ater: y
 expense_agent: Your taxi for 48 dollars is within the limit, and has been paid back.
 ```
 
-The answer appears while it is written, and `[read_policy]` shows that a tool runs. For your own web page,
+The answer appears while it is written, and `[read_policy]` shows that a tool runs. While the
+model is silent, a line says how long it has been thinking. For your own web page,
 see [Showing what it does](workflows.md#showing-what-it-does).
 
 If the program stops halfway, start it again. It goes on where it was. If a tool may have run
