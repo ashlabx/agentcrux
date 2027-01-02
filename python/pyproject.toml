@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentcrux"
-version = "0.0.19"
+version = "0.0.20"
 description = "AI agents that ask before they do something risky, and never quietly do it twice."
 readme = "README.md"
 requires-python = ">=3.11"
