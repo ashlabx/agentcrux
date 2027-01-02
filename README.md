@@ -5,28 +5,41 @@
 [![Coverage](https://img.shields.io/badge/coverage-95%25%2B-brightgreen)](https://github.com/ashlabx/agentcrux/actions/workflows/python.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**AI agents that ask before they do something risky, and never quietly do it twice.**
+**AI agents that don't surprise you.** They ask before a risky step and before they spend more than you
+allowed, and after a crash they don't quietly do things twice.
+
+![A terminal: an agent asks before it refunds an order, is killed while it pays, and asks what happened when it is started again](assets/demo.svg)
+
+*A real recording, with a model that only pretends. You can [do the same](#start-here) in a minute, without
+an account or a key.*
 
 Describe an agent in a small file, and write what it can do as Python functions. It runs on your own
-computer, with a local model or a vendor's. If it crashes in the middle of a payment, it asks you what
-happened instead of paying again.
+computer, with a local model or a vendor's.
+
+| You decide | How |
+| --- | --- |
+| **What it may do alone** | With `approval = ["refund"]`, it shows you each refund and asks first |
+| **What it may spend** | With `max_cost = 0.50`, it asks before a task goes on that has cost 50 cents |
+| **What happens after a crash** | If it was cut off while paying, it asks you whether the payment went through |
+| **Which files a tool can open** | With `@locked(reads=["~/invoices"])`, only those. macOS enforces it. Elsewhere it [only stops mistakes](python/docs/tools.md#locking-a-tool-in) |
+| **When a change is good enough** | `agentcrux test` checks what it does, without paying anyone |
+
+**It can still be wrong,** as any model can. That's why it asks you first.
 
 > **Early version.** It works, but updates may change how things are used, so your code may need
 > small changes when you upgrade.
 
 ## Start here
 
-You need Python 3.11 or later and [Ollama](https://ollama.com), but no account or API key. To use
-Claude or another model instead, see [other models](#other-models).
+You need Python 3.11 or later.
 
-**1. Install agentcrux, and download a small model** (1.4 GB):
+**1. Install agentcrux:**
 
 ```sh
-pip install "agentcrux[openai,dbos]"
-ollama pull qwen3:1.7b
+pip install "agentcrux[dbos]"
 ```
 
-**On a Mac** the first line often fails, as its Python is too old or doesn't allow it. Use
+**On a Mac** this often fails, as its Python is too old or doesn't allow it. Use
 [uv](https://docs.astral.sh/uv/getting-started/installation/) instead, which also gets the right Python
 for you:
 
@@ -34,13 +47,61 @@ for you:
 brew install uv
 uv venv --python 3.14
 source .venv/bin/activate   # again in each new terminal
-uv pip install "agentcrux[openai,dbos]"
+uv pip install "agentcrux[dbos]"
 ```
 
 From then on, write `uv pip install` where this guide says `pip install`. uv works on Linux and Windows
 too: install it as its page says, and on Windows the third line is `.venv\Scripts\activate`.
 
-**2. Describe the agent** in a new folder, as `agentcrux.toml`:
+**2. Make an agent, and talk to it:**
+
+```sh
+agentcrux new support
+cd support
+agentcrux run
+```
+
+Ask it to refund a broken order. The refund is only pretend, and so is the model for now: whatever you
+say, it goes through the same replies.
+
+```text
+You: Order 42 arrived broken. Please refund it.
+[find_order]
+
+support wants to run refund:
+  order: 42
+  amount: 19.9
+Run it? [y]es, [n]o, [l]ater: y
+Paying...
+```
+
+**3. Now pull the plug.** While it says `Paying...`, close the terminal window. Then run `agentcrux run`
+again in the same folder:
+
+```text
+Going on with support-c7c13a: Order 42 arrived broken. Please refund it.
+
+refund was interrupted, and may have run already:
+  order: 42
+  amount: 19.9
+Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater:
+```
+
+Nobody can know from here whether the money was sent, so it asks instead of guessing. `find_order` is
+marked `repeatable`, so it would simply run again.
+
+**4. Give it a real model.** In `agentcrux.toml`, change `model = "demo"` to one of these:
+
+| | First | Good to know |
+| --- | --- | --- |
+| `"local"` | Install [Ollama](https://ollama.com), then run `pip install "agentcrux[openai,dbos]"` and `ollama pull qwen3:1.7b` (1.4 GB) | Free, and nothing leaves your computer. An answer can take from half a minute to two minutes |
+| `"claude"` | Run `pip install "agentcrux[anthropic,dbos]"`, and [sign in](#other-models) | Fast, but costs money. The file has a limit for that |
+
+**Check the amount before you say yes.** A small model sometimes gets it wrong, and this question is there
+to catch that. If it does, answer `n` and say what is wrong.
+
+**5. Make it yours.** An agent needs no more than this in `agentcrux.toml`. Yours also has the spending
+limits and the other models:
 
 ```toml
 name = "support"
@@ -60,7 +121,7 @@ tools = ["find_order", "refund"]
 approval = ["refund"]    # ask me first
 ```
 
-**3. Write what it can do**, as `tools.py` next to it. This refund is only pretend:
+What it can do is in `tools.py`, as normal Python functions:
 
 ```python
 import time
@@ -81,42 +142,7 @@ def refund(order: int, amount: float) -> str:
     return "Refunded"
 ```
 
-**4. Run `agentcrux run`** in that folder. This can take from half a minute to two
-minutes, as a small model thinks slowly. A line shows how long it has been thinking:
-
-```text
-You: Order 42 arrived broken. Please refund it.
-[find_order]
-
-support wants to run refund:
-  order: 42
-  amount: 19.9
-Run it? [y]es, [n]o, [l]ater: y
-Paying...
-```
-
-**Check the amount before you say yes.** A small model sometimes gets it wrong, and this question is there
-to catch that. If it does, answer `n` and say what is wrong.
-
-**5. Now pull the plug.** While it says `Paying...`, close the terminal window. Then run `agentcrux run`
-again in the same folder:
-
-```text
-Going on with support-c2fb95: Order 42 arrived broken. Please refund it.
-
-refund was interrupted, and may have run already:
-  order: 42
-  amount: 19.9
-Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y
-What was the result? Refunded
-
-support: The refund for order 42 (lamp - $19.90) has been processed.
-```
-
-Nobody can know from here whether the money was sent, so it asks instead of guessing. `find_order` is
-marked `repeatable`, so it would simply run again.
-
-**6. Test it without paying anything.** Save this as `tests.toml`, and run `agentcrux test`:
+**6. Test it without paying anything.** This is in `tests.toml`:
 
 ```toml
 [results]
@@ -127,12 +153,11 @@ message = "Order 42 arrived broken. Please refund it."
 calls.refund = {order = 42, amount = 19.9}
 ```
 
+Run `agentcrux test` after each change:
+
 ```text
 PASS  Order 42 arrived broken. Please refund it.
 ```
-
-**Shorter:** `agentcrux new support` makes these three files for you, with a limit on what they may spend.
-At first it only pretends to have a model, so you can try it with just `pip install "agentcrux[dbos]"`.
 
 **Next:** a [larger example](python/examples/support) with a handbook, a second agent and more tests,
 [every setting](python/docs/agent-config.md), and [workflows](python/docs/workflows.md) for fixed steps in
@@ -143,17 +168,17 @@ Python. These parts are experimental.
 | Message | What to do |
 | --- | --- |
 | `externally-managed-environment`, or `command not found: pip` | Install with uv, as in step 1 |
-| `No matching distribution found for agentcrux[openai]` | Your Python is older than 3.11. Install with uv, as in step 1 |
-| `No module named 'agentcrux'` | Run `source .venv/bin/activate` in this terminal |
+| `No matching distribution found for agentcrux[dbos]` | Your Python is older than 3.11. Install with uv, as in step 1 |
+| `command not found: agentcrux`, or `No module named 'agentcrux'` | Run `source .venv/bin/activate` in this terminal |
 | `couldn't connect to http://localhost:11434` | Start the Ollama app, or run `ollama serve` |
 | `model 'qwen3:1.7b' not found` | Run `ollama pull qwen3:1.7b` |
-| `needs the 'openai' extra`, or another one | Install it as in step 1, with the parts in brackets |
+| `needs the 'openai' extra`, or another one | Install it as in step 4, with the parts in brackets |
 | `environment variable '...' is not set` | Set your API key, as below |
 
 ### Other models
 
-Install the extra, and change the model in the file, or the `llm = ...` line in Python. The rest stays the
-same. Agents in a file always need `dbos` too, as in `agentcrux[anthropic,dbos]`.
+Install the extra, and change `model` at the top of the file, or the `llm = ...` line in Python. The rest
+stays the same. Agents in a file always need `dbos` too, as in `agentcrux[anthropic,dbos]`.
 
 | Model | Install | In `agentcrux.toml` | In Python |
 | --- | --- | --- | --- |
@@ -161,6 +186,8 @@ same. Agents in a file always need `dbos` too, as in `agentcrux[anthropic,dbos]`
 | OpenAI | `agentcrux[openai]` | `model = "openai:..."` | `LLMLayerConfig(provider="openai", model="...")` |
 | Gemini | `agentcrux[gemini]` | `model = "gemini:..."` | `LLMLayerConfig(provider="gemini", model="...")` |
 | Amazon Bedrock | `agentcrux[bedrock]` | `model = "bedrock:..."` | `LLMLayerConfig(provider="bedrock", model="...")` |
+
+A program with a spending limit also needs to know [what a model costs](python/docs/agent-config.md#spending).
 
 These cost money, and need credentials. For Claude:
 
@@ -172,7 +199,7 @@ For OpenAI, set `OPENAI_API_KEY`. The [models page](python/docs/models.md) has t
 
 ## Only Python, no files
 
-You can also use each part from your own program. Save this as `first.py`, and run `python first.py`:
+You can also use each part from your own program. This one needs Ollama, as in step 4. Save it as `first.py`, and run `python first.py`:
 
 ```python
 from agentcrux import LLMLayerConfig, get_llm_provider, run_tools, tool
