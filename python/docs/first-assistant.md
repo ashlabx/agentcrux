@@ -3,8 +3,8 @@
 In about ten minutes you'll have an assistant that answers questions from your own files, remembers
 the chat, and comes with a test that shows how well it answers.
 
-You need what the [first program](../README.md#start-here) needs: `agentcrux[openai]`, and Ollama
-running with `qwen3:1.7b`. To use Claude or another model, change the `llm = ...` line as shown
+You need `agentcrux[openai]`, and [Ollama](https://ollama.com) running with `qwen3:1.7b`. If `pip`
+refuses, [install it with uv](../README.md#start-here). To use Claude or another model, change the `llm = ...` line as shown
 [there](../README.md#other-models).
 
 ## 1. Give it something to know
