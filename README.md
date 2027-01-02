@@ -8,7 +8,7 @@
 **AI agents that don't surprise you.** They ask before a risky step and before they spend more than you
 allowed, and after a crash they don't quietly do things twice.
 
-![A terminal: an agent asks before it refunds an order, is killed while it pays, and asks what happened when it is started again](assets/demo.svg)
+![A terminal: a new agent gets a lower spending limit in its config. It asks before it refunds an order, is killed while it pays, and asks what happened when it is started again](assets/demo.svg)
 
 *A real recording, with a model that only pretends. You can [do the same](#start-here) in a minute, without
 an account or a key.*
@@ -53,75 +53,33 @@ uv pip install "agentcrux[dbos]"
 From then on, write `uv pip install` where this guide says `pip install`. uv works on Linux and Windows
 too: install it as its page says, and on Windows the third line is `.venv\Scripts\activate`.
 
-**2. Make an agent, and talk to it:**
+**2. Make an agent:**
 
 ```sh
 agentcrux new support
 cd support
-agentcrux run
 ```
 
-Ask it to refund a broken order. The refund is only pretend, and so is the model for now: whatever you
-say, it goes through the same replies.
-
-```text
-You: Order 42 arrived broken. Please refund it.
-[find_order]
-
-support wants to run refund:
-  order: 42
-  amount: 19.9
-Run it? [y]es, [n]o, [l]ater: y
-Paying...
-```
-
-**3. Now pull the plug.** While it says `Paying...`, close the terminal window. Then run `agentcrux run`
-again in the same folder:
-
-```text
-Going on with support-c7c13a: Order 42 arrived broken. Please refund it.
-
-refund was interrupted, and may have run already:
-  order: 42
-  amount: 19.9
-Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater:
-```
-
-Nobody can know from here whether the money was sent, so it asks instead of guessing. `find_order` is
-marked `repeatable`, so it would simply run again.
-
-**4. Give it a real model.** In `agentcrux.toml`, change `model = "demo"` to one of these:
-
-| | First | Good to know |
-| --- | --- | --- |
-| `"local"` | Install [Ollama](https://ollama.com), then run `pip install "agentcrux[openai,dbos]"` and `ollama pull qwen3:1.7b` (1.4 GB) | Free, and nothing leaves your computer. An answer can take from half a minute to two minutes |
-| `"claude"` | Run `pip install "agentcrux[anthropic,dbos]"`, and [sign in](#other-models) | Fast, but costs money. The file has a limit for that |
-
-**Check the amount before you say yes.** A small model sometimes gets it wrong, and this question is there
-to catch that. If it does, answer `n` and say what is wrong.
-
-**5. Make it yours.** An agent needs no more than this in `agentcrux.toml`. Yours also has the spending
-limits and the other models:
+**3. Decide what it may do.** Open `agentcrux.toml`. It starts like this, and the models come after it:
 
 ```toml
 name = "support"
-model = "local"
-
-[models.local]           # free, on your own computer
-provider = "openai"      # Ollama speaks OpenAI's API
-model = "qwen3:1.7b"
-base_url = "http://localhost:11434/v1"
+model = "demo"            # one of the [models] below: demo, claude or local
+max_cost = 0.50           # ask me before a task costs more, in dollars
+max_cost_per_day = 5.00   # and before everything together does, in a day
 
 [agents.support]
+about = "Say what is wrong with an order."
 instructions = """
 You help customers. First look up the order, and wait for the result.
 Then refund broken items: exactly the price that you found.
 """
-tools = ["find_order", "refund"]
-approval = ["refund"]    # ask me first
+tools = ["find_order", "refund"]   # functions in tools.py
+approval = ["refund"]              # ask me first
 ```
 
-What it can do is in `tools.py`, as normal Python functions:
+`approval` and the two limits are your rules, so change them as you like. What the agent can do is in
+`tools.py`, as normal Python functions. This refund is only pretend:
 
 ```python
 import time
@@ -138,11 +96,50 @@ def find_order(order: int) -> str:
 def refund(order: int, amount: float) -> str:
     """Pay money back for an order."""
     print("Paying...")
-    time.sleep(10)  # stands in for a slow payment
+    time.sleep(10)  # stands in for a slow payment. Close the window now, and run it again
     return "Refunded"
 ```
 
-**6. Test it without paying anything.** This is in `tests.toml`:
+**4. Talk to it** with `agentcrux run`, and ask for a refund. The model is only pretend too for now:
+whatever you say, it goes through the same replies.
+
+```text
+You: Order 42 arrived broken. Please refund it.
+[find_order]
+
+support wants to run refund:
+  order: 42
+  amount: 19.9
+Run it? [y]es, [n]o, [l]ater: y
+Paying...
+```
+
+**5. Now pull the plug.** While it says `Paying...`, close the terminal window. Then run `agentcrux run`
+again in the same folder:
+
+```text
+Going on with support-c7c13a: Order 42 arrived broken. Please refund it.
+
+refund was interrupted, and may have run already:
+  order: 42
+  amount: 19.9
+Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater:
+```
+
+Nobody can know from here whether the money was sent, so it asks instead of guessing. `find_order` is
+marked `repeatable`, so it would simply run again.
+
+**6. Give it a real model.** Change `model = "demo"` to one of these:
+
+| | First | Good to know |
+| --- | --- | --- |
+| `"local"` | Install [Ollama](https://ollama.com), then run `pip install "agentcrux[openai,dbos]"` and `ollama pull qwen3:1.7b` (1.4 GB) | Free, and nothing leaves your computer. An answer can take from half a minute to two minutes |
+| `"claude"` | Run `pip install "agentcrux[anthropic,dbos]"`, and [sign in](#other-models) | Fast, but costs money. The file has a limit for that |
+
+**Check the amount before you say yes.** A small model sometimes gets it wrong, and this question is there
+to catch that. If it does, answer `n` and say what is wrong.
+
+**7. Test it without paying anything.** This is in `tests.toml`:
 
 ```toml
 [results]
@@ -172,7 +169,7 @@ Python. These parts are experimental.
 | `command not found: agentcrux`, or `No module named 'agentcrux'` | Run `source .venv/bin/activate` in this terminal |
 | `couldn't connect to http://localhost:11434` | Start the Ollama app, or run `ollama serve` |
 | `model 'qwen3:1.7b' not found` | Run `ollama pull qwen3:1.7b` |
-| `needs the 'openai' extra`, or another one | Install it as in step 4, with the parts in brackets |
+| `needs the 'openai' extra`, or another one | Install it as in step 6, with the parts in brackets |
 | `environment variable '...' is not set` | Set your API key, as below |
 
 ### Other models
@@ -199,7 +196,7 @@ For OpenAI, set `OPENAI_API_KEY`. The [models page](python/docs/models.md) has t
 
 ## Only Python, no files
 
-You can also use each part from your own program. This one needs Ollama, as in step 4. Save it as `first.py`, and run `python first.py`:
+You can also use each part from your own program. This one needs Ollama, as in step 6. Save it as `first.py`, and run `python first.py`:
 
 ```python
 from agentcrux import LLMLayerConfig, get_llm_provider, run_tools, tool

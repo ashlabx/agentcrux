@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from agentcrux.cli import main
+
 PYTHON = Path(__file__).parent.parent
 ROOT = PYTHON.parent
 SITE = "https://github.com/ashlabx/agentcrux/"
@@ -84,11 +86,14 @@ def test_the_first_program_matches_the_example(readme):
 
 
 @pytest.mark.parametrize("readme", [ROOT / "README.md", PYTHON / "README.md"])
-def test_the_first_agent_matches_the_example(readme):
-    folder = PYTHON / "examples" / "first_agent"
-    files = [read(folder / name) for name in ("agentcrux.toml", "tests.toml")]
-    assert blocks(readme, "toml") == files
-    assert blocks(readme, "python")[0] == read(folder / "tools.py")
+def test_the_first_agent_is_what_the_command_makes(readme, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    main(["new", "support"])
+    config, tools, tests = (
+        read(tmp_path / "support" / name) for name in ("agentcrux.toml", "tools.py", "tests.toml")
+    )
+    assert blocks(readme, "toml") == [config.split("\n[models.")[0], tests]
+    assert blocks(readme, "python")[0] == tools
 
 
 def test_the_telemetry_page_matches_the_example():
