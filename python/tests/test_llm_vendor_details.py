@@ -146,7 +146,8 @@ def test_importing_agentcrux_loads_no_vendor_sdk():
 
 
 @pytest.mark.parametrize(
-    "name", ["chat", "mcp_tools", "watch_agent", "telemetry", "tool_use", "team", "evaluate_agent"]
+    "name",
+    "chat mcp_tools watch_agent telemetry tool_use locked_tool team evaluate_agent".split(),
 )
 def test_offline_examples_run(name):
     example = Path(__file__).parent.parent / "examples" / f"{name}.py"

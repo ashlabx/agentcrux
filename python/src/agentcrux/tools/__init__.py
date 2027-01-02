@@ -4,6 +4,7 @@ from .base import InvalidArguments, ToolProvider, ToolResult
 from .factory import get_tool_provider
 from .function_tool import FunctionTool, tool
 from .local_provider import LocalToolProvider
+from .locked_tool import locked
 from .mock_provider import MockToolProvider
 from .runner import (
     ToolEvent,
@@ -37,6 +38,7 @@ __all__ = [
     "astream_tools",
     "current_call",
     "get_tool_provider",
+    "locked",
     "run_tools",
     "stream_tools",
     "tool",

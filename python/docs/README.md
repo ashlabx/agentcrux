@@ -10,7 +10,7 @@ New here? [Run your first agent](../README.md#start-here), then build an assista
 **Basics**
 
 - [Models](models.md): Claude, OpenAI, Gemini, Bedrock and local ones
-- [Tools](tools.md): let a model call your functions and MCP servers, and approve the risky ones
+- [Tools](tools.md): let a model call your functions and MCP servers, and approve the risky ones or lock them in
 - [Seeing what it does](telemetry.md): logs, timings, tokens and cost
 
 **What it knows**
