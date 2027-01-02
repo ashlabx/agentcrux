@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import logging
 import secrets
 import sys
 import time
@@ -11,6 +12,7 @@ from typing import Any
 from dbos import DBOS, SetWorkflowID
 from dbos import error as dbos_error
 
+from ..errors import AgentCruxError
 from ..llm import Message
 from ..tools import LATER, RUN_AGAIN, Decision, Reject, Respond
 from ..workflows import OFFER, Question, answer, chat_messages, offer, open_questions
@@ -25,6 +27,7 @@ def chat(*workflows: Callable[..., Any]) -> None:
     It asks before each call that needs approval. Runs that were left unfinished the last
     time come first, and those that still are at the end go on the next time.
     """
+    logging.getLogger("dbos").addFilter(_is_news)
     offers = offer(*workflows)
     earlier: dict[str, list[Message]] = {}
     try:
@@ -44,6 +47,12 @@ def chat(*workflows: Callable[..., Any]) -> None:
         _talk(workflows[chosen], earlier.get(offers[chosen]["name"], []), **offers[chosen])
     except (KeyboardInterrupt, EOFError):
         print("\nStopping.", flush=True)
+
+
+def _is_news(record: logging.LogRecord) -> bool:
+    """Not if it is an error with a message of its own, as _follow() shows that."""
+    error = record.exc_info[1] if record.exc_info else None
+    return not isinstance(error, AgentCruxError)
 
 
 def _talk(

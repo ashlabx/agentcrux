@@ -353,6 +353,10 @@ class LLMProvider(ABC):
             _build_request(messages, system, tools, max_tokens, stop, output_schema)
         )
 
+    def unpriced(self) -> list[str]:
+        """The models behind this whose replies won't have a `cost`, as far as is known."""
+        return []
+
     @abstractmethod
     def call(self, request: LLMRequest) -> LLMResponse: ...
 

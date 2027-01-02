@@ -35,6 +35,9 @@ class FallbackLLMProvider(LLMProvider):
         self._observability = observability or NoopObservabilityProvider()
         self._metrics = metrics or NoopMetricsProvider()
 
+    def unpriced(self) -> list[str]:
+        return [name for provider in self._providers for name in provider.unpriced()]
+
     def _failed(self, index: int, errors: list[LLMUnavailableError]) -> None:
         """Record a switch, or raise if there is nobody left to ask."""
         if index + 1 == len(self._providers):

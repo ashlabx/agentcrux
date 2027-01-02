@@ -89,7 +89,12 @@ class _Recorder:
         if backend.config.record_content:
             calls = [call.model_dump() for call in response.tool_calls]
             self._span.set(reply=response.text, reply_tool_calls=calls)
-        return response.model_copy(update={"output": _parse_output(self._request, response)})
+        try:
+            output = _parse_output(self._request, response)
+        except LLMOutputError as exc:
+            exc.cost = cost
+            raise
+        return response.model_copy(update={"output": output})
 
 
 class LLMBackend(LLMProvider):
@@ -119,6 +124,9 @@ class LLMBackend(LLMProvider):
     @property
     def tags(self) -> dict[str, str]:
         return {**self._tags, **agent_tag()}
+
+    def unpriced(self) -> list[str]:
+        return [] if self.config.pricing else [self._tags["model"]]
 
     @property
     def model(self) -> str:

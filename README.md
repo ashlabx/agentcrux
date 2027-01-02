@@ -131,6 +131,9 @@ calls.refund = {order = 42, amount = 19.9}
 PASS  Order 42 arrived broken. Please refund it.
 ```
 
+**Shorter:** `agentcrux new support` makes these three files for you, with a limit on what they may spend.
+At first it only pretends to have a model, so you can try it with just `pip install "agentcrux[dbos]"`.
+
 **Next:** a [larger example](python/examples/support) with a handbook, a second agent and more tests,
 [every setting](python/docs/agent-config.md), and [workflows](python/docs/workflows.md) for fixed steps in
 Python. These parts are experimental.

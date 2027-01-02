@@ -37,6 +37,9 @@ class HookedLLMProvider(LLMProvider):
         self._before = before or (lambda request: None)
         self._after = after or (lambda request, response, error: None)
 
+    def unpriced(self) -> list[str]:
+        return self._provider.unpriced()
+
     def call(self, request: LLMRequest) -> LLMResponse:
         request = settle(self._before(request)) or request
         try:

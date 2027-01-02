@@ -141,6 +141,10 @@ class AppConfig(BaseModel):
     models: dict[str, LLMLayerConfig] = Field(default_factory=dict)
     """Models with settings, such as prices, by names of your own."""
     agents: dict[str, AgentConfig]
+    max_cost: float | None = Field(None, gt=0)
+    """Stop a task once it has cost this much, with all agents that it asks."""
+    max_cost_per_day: float | None = Field(None, gt=0)
+    """Stop everything once the program has cost this much since midnight."""
     tools: dict[str, ToolsConfig] = Field(default_factory=dict)
     """Servers, documents, memories and code, by names of your own."""
     context: ContextConfig | None = None

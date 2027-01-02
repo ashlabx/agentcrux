@@ -44,6 +44,13 @@ class LLMRequestError(LLMError):
 class LLMOutputError(LLMError):
     """The model replied, but the reply doesn't fit what was asked."""
 
+    cost: float | None = None
+    """What the reply cost, if that is known."""
+
+
+class CostLimitError(AgentCruxError):
+    """A spending limit was reached, so the model wasn't called."""
+
 
 class DocumentError(AgentCruxError):
     """A document can't be read."""
