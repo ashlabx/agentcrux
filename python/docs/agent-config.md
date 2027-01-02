@@ -162,6 +162,42 @@ The agent is told why a call was blocked, and can go on.
 - **`timeout`** is for each tool, not for the whole task. Waiting for a person doesn't count.
 - **`max_result_chars`** keeps one large result from filling the conversation.
 
+### Spending
+
+```toml
+model = "main"
+max_cost = 0.50
+max_cost_per_day = 5.00
+
+[models.main]
+provider = "anthropic"
+model = "claude-opus-5-6"
+pricing = {input = 4.00, output = 20.00}
+```
+
+- **`max_cost`** is for one task: a message in a chat, or one run of a workflow. It includes the other
+  agents that are asked, and goes on counting after a pause or a crash.
+- **`max_cost_per_day`** is for the whole program, since midnight, tests included.
+- **At the limit, it asks you** before it calls the model again:
+
+  ```text
+  support has spent 0.5012 on this task, and has reached the limit.
+  Go on for another 0.5? [y]es, [n]o, [l]ater:
+  ```
+
+  After a yes it goes on where it was, and repeats nothing. After a no the task fails. Until you
+  answer, it waits, also if you restart the program.
+- **Where nobody can be asked,** it fails with a `CostLimitError`: in `agentcrux test`, and when your
+  own code calls a model in a step.
+- **It can go a little over.** What a reply costs is known only when it is there, and several agents may
+  be working at the same time.
+- **You give the prices.** Every model that is used needs [`pricing`](#models), or the program doesn't
+  start. For one on your own computer, set both prices to 0. The currency is yours to choose.
+- **Not counted:** [embeddings](#search-by-meaning), what tools cost, and replies that are broken off.
+  So also set a limit in your vendor's account, if it has one.
+
+What was spent is kept in `spending.db`.
+
 ## App settings
 
 These go at the top of the file, before the first `[section]`, or are sections of their own.
@@ -170,6 +206,8 @@ These go at the top of the file, before the first `[section]`, or are sections o
 | --- | --- | --- | --- |
 | `model` | text | required | For all agents: `provider:model`, or a name from `[models]` |
 | `name` | text | | The program's name. By default, its folder's |
+| `max_cost` | number | | [Ask before a task goes on](#spending) that has cost this much |
+| `max_cost_per_day` | number | | [Ask before anything goes on](#spending) once the program has cost this much today |
 | `agents` | sections | required | `[agents.NAME]`: [the agents](#agent-settings) |
 | `models` | sections | | `[models.NAME]`: [models with settings](#models) |
 | `tools` | sections | | `[tools.NAME]`: [servers, documents, memory and code](#tools) |

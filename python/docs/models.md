@@ -38,6 +38,9 @@ config; the rest of the code stays the same.
 - **Telemetry:** pass `observability` and `metrics` to `get_llm_provider()` to record the
   duration, tokens, cost and errors of every call. Prompts and replies are left out unless
   you set `record_content=True`. Cost needs `pricing` in the config.
+- **A spending limit:** `SpendingLimit(1.00).watch(llm)` gives you the same model, but it raises
+  `CostLimitError` instead of answering once 1.00 is spent. Several models and agents can share one
+  limit. It needs `pricing`, and can go over by the last reply.
 - **Vendor features:** put them in `request_options`. For example, `{"output_config": {"effort": "high"}}`
   makes Claude think harder, and `{"temperature": 0.2}` makes many other models vary their answers
   less. Newer Claude models refuse `temperature`.

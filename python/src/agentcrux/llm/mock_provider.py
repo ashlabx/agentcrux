@@ -5,6 +5,10 @@ placeholder values. Pass `replies` to script it:
 
     MockLLMProvider(replies=[ToolCall(id="1", name="search", arguments={}), "Done."])
 
+In a config, `extra.replies` is a list of texts and tool calls, such as
+{tool = "search", arguments = {}}. It starts from the first after each message of
+the user, and the last one is repeated.
+
 Every request it receives is kept in `requests`.
 """
 
@@ -13,9 +17,12 @@ from collections import deque
 from collections.abc import Iterable, Iterator
 from typing import Any
 
+from pydantic import ValidationError
+
 from ..config import LLMLayerConfig
+from ..errors import ConfigError
 from .backend import LLMBackend
-from .base import LLMRequest, LLMResponse, StreamEvent, ToolCall, Usage
+from .base import LLMRequest, LLMResponse, Message, StreamEvent, ToolCall, Usage
 
 Reply = str | dict[str, Any] | ToolCall | list[ToolCall] | LLMResponse | Exception
 
@@ -48,6 +55,24 @@ def _example(schema: dict[str, Any], root: dict[str, Any]) -> Any:
     return {"string": "text", "boolean": False}.get(kind)
 
 
+def _from_script(script: list[Any], messages: list[Message]) -> Reply:
+    """The place in the script comes from the conversation, so it survives a restart."""
+    place = 0
+    for message in messages:
+        place = 0 if message.role == "user" else place + (message.role == "assistant")
+    reply = script[min(place, len(script) - 1)]
+    if isinstance(reply, str):
+        return reply
+    try:
+        return ToolCall(
+            id=f"call_{len(messages)}", name=reply["tool"], arguments=reply.get("arguments", {})
+        )
+    except (AttributeError, KeyError, TypeError, ValidationError) as exc:
+        raise ConfigError(
+            f"`replies` of the mock model has neither a text nor a tool: {reply}"
+        ) from exc
+
+
 class MockLLMProvider(LLMBackend):
     name = "mock"
 
@@ -65,6 +90,8 @@ class MockLLMProvider(LLMBackend):
     def _reply(self, request: LLMRequest) -> Reply:
         if self._replies:
             return self._replies.popleft()
+        if script := self.config.extra.get("replies"):
+            return _from_script(script, request.messages)
         if request.output_schema is not None:
             return _example(request.output_schema, request.output_schema)
         said = [m.content for m in request.messages if m.role != "assistant"]

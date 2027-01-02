@@ -6,7 +6,7 @@ import inspect
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, ParamSpec, TypeVar, cast, overload
+from typing import Any, ParamSpec, Protocol, TypeVar, cast, overload
 
 from dbos import DBOS
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from ..errors import (
     AgentCruxError,
     ConfigError,
     ConversationConflictError,
+    CostLimitError,
     LLMUnavailableError,
     ToolBlocked,
 )
@@ -35,7 +36,7 @@ from ..tools import (
 )
 from ..tools.function_tool import FunctionTool
 from ..tools.runner import ToolRun, Tools
-from .questions import make_question, wait_for_answers
+from .questions import make_limit_question, make_question, wait_for_answers
 from .record import done_by_agent, entry
 from .streaming import Writer
 
@@ -59,6 +60,16 @@ class AgentResult:
     """Cost of the same replies, when the LLM config has `pricing`."""
     conversation_id: str
     """Where the agent's messages are, in `chats`."""
+
+
+class Spending(Protocol):
+    """Limits that a person can raise."""
+
+    def go_on(self) -> None:
+        """Allow this task as much again. It can be called twice after a crash."""
+
+    def stop(self) -> None:
+        """Don't ask about this task again."""
 
 
 class WorkflowTool(FunctionTool):
@@ -90,6 +101,7 @@ def agent_step(
     chats: ConversationProvider,
     name: str = "agent",
     stream: bool = False,
+    spending: Spending | None = None,
     **options: Any,
 ) -> AgentResult:
     """run_tools() for use in a DBOS workflow. Call it from the workflow, not from a step.
@@ -103,6 +115,7 @@ def agent_step(
     name     what to call the agent in DBOS and in questions
     stream   whether run_events() can show what it does while it works. Text comes only
              without an output_schema. It is shown before an `after` hook of the LLM sees it
+    spending the limits of an app. When one is reached, the workflow asks whether to go on
 
     The remaining arguments are the same as for run_tools(), except `save` and `decisions`.
     """
@@ -164,6 +177,12 @@ def agent_step(
                         writer.call("tool_start", call)
             else:
                 run = run_tools(llm, chat.messages, tools, **more)
+        except CostLimitError as exc:
+            if spending is None or exc.per is None:
+                raise
+            # The model wasn't called, and everything before that is saved.
+            question = make_limit_question(f"{DBOS.step_id}/limit", name, exc)
+            return {"done": done(), "limit": question, "error": str(exc)}
         finally:
             workflow_step.reset(token)
         return {
@@ -212,6 +231,15 @@ def agent_step(
             usage[kind] = usage.get(kind, 0) + count
         if now.get("cost") is not None:
             costs.append(now["cost"])
+        if question := now.get("limit"):
+            (decision,) = wait_for_answers([question]).values()
+            assert spending is not None
+            act = spending.go_on if decision is True else spending.stop
+            DBOS.run_step({"name": f"{name}.limit"}, act)
+            if decision is not True:
+                raise CostLimitError(now["error"])
+            decisions = {}
+            continue
         questions, tasks = now.get("questions"), now.get("tasks", [])
         if not questions and not tasks:
             break

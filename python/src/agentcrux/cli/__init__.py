@@ -6,6 +6,7 @@ import sys
 
 from ..errors import AgentCruxError
 from .evaluate import check_agent, draft_tests, review_tests
+from .new import MODELS, new_app
 from .run import run_app
 from .test import test_app
 
@@ -15,6 +16,12 @@ __all__ = ["main"]
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agentcrux", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+
+    new = commands.add_parser("new", help="make a small agent to start from")
+    new.add_argument("name", nargs="?", help="of the agent, and of the folder it goes in")
+    new.add_argument(
+        "--model", choices=MODELS, default="demo", help="demo needs no key, and isn't a real model"
+    )
 
     run = commands.add_parser("run", help="chat with the agents of an agentcrux.toml")
     run.add_argument("folder", nargs="?", default=".")
@@ -48,6 +55,7 @@ def main(arguments: list[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")  # Windows can't always show every character
     run_command = {
+        "new": new_app,
         "run": run_app,
         "test": test_app,
         "draft": draft_tests,

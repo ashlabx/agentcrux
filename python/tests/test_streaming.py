@@ -30,6 +30,12 @@ class Answer(BaseModel):
     amount: int
 
 
+@pytest.fixture(autouse=True)
+def whole_replies(monkeypatch):
+    """On a slow computer, a reply would be written in several pieces."""
+    monkeypatch.setattr(streaming, "_WRITE_EVERY", 60)
+
+
 def seen(events):
     return [(e.type, e.text) if e.call is None else (e.type, e.call.name, e.result) for e in events]
 

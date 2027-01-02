@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import logging
 import secrets
 import sys
 import time
@@ -11,6 +12,7 @@ from typing import Any
 from dbos import DBOS, SetWorkflowID
 from dbos import error as dbos_error
 
+from ..errors import AgentCruxError
 from ..llm import Message
 from ..tools import LATER, RUN_AGAIN, Decision, Reject, Respond
 from ..workflows import OFFER, Question, answer, chat_messages, offer, open_questions
@@ -25,6 +27,7 @@ def chat(*workflows: Callable[..., Any]) -> None:
     It asks before each call that needs approval. Runs that were left unfinished the last
     time come first, and those that still are at the end go on the next time.
     """
+    logging.getLogger("dbos").addFilter(_is_news)
     offers = offer(*workflows)
     earlier: dict[str, list[Message]] = {}
     try:
@@ -44,6 +47,12 @@ def chat(*workflows: Callable[..., Any]) -> None:
         _talk(workflows[chosen], earlier.get(offers[chosen]["name"], []), **offers[chosen])
     except (KeyboardInterrupt, EOFError):
         print("\nStopping.", flush=True)
+
+
+def _is_news(record: logging.LogRecord) -> bool:
+    """Not if it is an error with a message of its own, as _follow() shows that."""
+    error = record.exc_info[1] if record.exc_info else None
+    return not isinstance(error, AgentCruxError)
 
 
 def _talk(
@@ -160,12 +169,18 @@ def _follow(id: str, again: bool = False) -> None:
             live.end_line()
             print(f"\n{run.name} failed: {_plain(run.error or run.status)}")
             return
+        limits: dict[str | None, Decision] = {}
         for question in questions:
             key = question.workflow_id, question.id
             # The runs that it started have its id and a number.
             if key not in answered and f"{question.workflow_id}-".startswith(f"{id}-"):
                 live.end_line()
-                decision = _ask(question)
+                if question.limit in limits:  # several agents can reach one at the same time
+                    decision = limits[question.limit]
+                else:
+                    decision = _ask(question)
+                    if question.limit:
+                        limits[question.limit] = decision
                 if decision is LATER:
                     print("It goes on waiting. You are asked again the next time you start this.")
                     return
@@ -178,6 +193,18 @@ def _follow(id: str, again: bool = False) -> None:
 
 def _ask(question: Question) -> Decision:
     call = question.call
+    if question.limit:
+        about, when = (_plain(question.asker), "on this task")
+        if question.limit == "day":
+            about, when = "This program", "today"
+        spent, limit = call.arguments["spent"], call.arguments["limit"]
+        print(f"\n{about} has spent {spent:.4g} {when}, and has reached the limit.")
+        match _choose(f"Go on for another {limit:g}? [y]es, [n]o, [l]ater:", "ynl"):
+            case "y":
+                return True
+            case "n":
+                return False
+        return LATER
     if call.interrupted:
         print(f"\n{_plain(call.name)} was interrupted, and may have run already:")
     else:

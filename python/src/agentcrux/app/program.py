@@ -27,6 +27,7 @@ from ..workflows import AgentResult, agent_step, serve
 from ..workflows.steps import WorkflowTool
 from .config import FILE, AgentConfig, AppConfig, read_config
 from .loading import choose_tools, find_function, find_model, load_module
+from .spending import AppSpending
 from .toolboxes import Toolbox
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -79,6 +80,7 @@ class Agent:
             name=self.name,
             chats=self._app.chats,
             stream=True,
+            spending=self._app.spending,
             **self.options(),
         )
 
@@ -114,7 +116,7 @@ class App:
 
     config    what agentcrux.toml contains
     tools     the functions and classes that it names, by name
-    folder    where to keep the files, workflows.db and conversations.db
+    folder    where to keep the files, such as workflows.db and conversations.db
     """
 
     def __init__(
@@ -134,6 +136,11 @@ class App:
             ConversationsLayerConfig(path=self.folder / "conversations.db")
         )
         self.workflows: list[Callable[..., Any]] = []
+        self.spending = None
+        if config.max_cost or config.max_cost_per_day:
+            self.spending = AppSpending(
+                self.folder / "spending.db", config.max_cost, config.max_cost_per_day
+            )
         self._llms: dict[str, LLMProvider] = {}
         self.context = self._context()
         tools = tools or {}
@@ -290,9 +297,8 @@ class App:
                         f"of `models` ({known})"
                     )
                 config = LLMLayerConfig(provider=provider, model=model)
-            self._llms[name] = get_llm_provider(
-                config, observability=self.observability, metrics=self.metrics
-            )
+            llm = get_llm_provider(config, observability=self.observability, metrics=self.metrics)
+            self._llms[name] = self.spending.watch(llm) if self.spending else llm
         return self._llms[name]
 
     def _context(self) -> ContextProvider | ContextLayerConfig | None:

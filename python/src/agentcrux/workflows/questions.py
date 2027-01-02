@@ -5,7 +5,7 @@ from typing import Any
 
 from dbos import DBOS, DBOSClient
 
-from ..errors import ConfigError
+from ..errors import ConfigError, CostLimitError
 from ..llm import ToolCall
 from ..tools import LATER, RUN_AGAIN, Decision, Edit, Reject, Respond
 
@@ -23,6 +23,10 @@ class Question:
     """The name of the agent, or of the run_once() step."""
     call: ToolCall
     """If it was `interrupted`, it may have run already. Otherwise it needs approval."""
+    limit: str | None = None
+    """Set if a spending limit was reached, for this "task" or for the "day". Then `call` isn't
+    a tool, but its arguments say what was `spent`, and what the `limit` is. True goes on for as
+    much again."""
 
 
 def open_questions(
@@ -46,6 +50,7 @@ def open_questions(
             workflow_id=workflow.workflow_id,
             asker=item["asker"],
             call=ToolCall(**item["call"]),
+            limit=item.get("limit"),
         )
         for workflow in running
         for item in source.get_event(workflow.workflow_id, _EVENT, timeout_seconds=0) or []
@@ -57,9 +62,12 @@ def answer(question: Question, decision: Decision, *, client: DBOSClient | None 
 
     True, False, Edit, Reject and Respond are for calls that need approval. For one that
     was interrupted, use Respond to say what happened, RUN_AGAIN to run it, or Reject.
+    For a spending limit, use True, False or Reject.
     """
     if decision is LATER:
         raise ConfigError("LATER isn't an answer. Leave the question open instead")
+    if question.limit and not (isinstance(decision, bool | Reject)):
+        raise ConfigError("for a spending limit, answer with True, False or Reject(...)")
     if question.call.interrupted and (decision is True or isinstance(decision, Edit)):
         raise ConfigError(
             f"{question.call.name} may have run already. Answer with Respond(...) if it did, "
@@ -71,6 +79,13 @@ def answer(question: Question, decision: Decision, *, client: DBOSClient | None 
 def make_question(id: str, asker: str, call: ToolCall) -> dict[str, Any]:
     data = {**call.model_dump(mode="json"), "agent": call.agent, "interrupted": call.interrupted}
     return {"id": id, "asker": asker, "call": data}
+
+
+def make_limit_question(id: str, asker: str, error: CostLimitError) -> dict[str, Any]:
+    """It looks like a call that needs approval to programs that don't know about limits."""
+    arguments = {"spent": error.spent, "limit": error.limit, "per": error.per}
+    call = ToolCall(id="limit", name="go_on_spending", arguments=arguments)
+    return {**make_question(id, asker, call), "limit": error.per}
 
 
 def wait_for_answers(questions: list[dict[str, Any]]) -> dict[str, Decision]:

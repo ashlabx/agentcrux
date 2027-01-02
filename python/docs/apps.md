@@ -12,6 +12,16 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 This is for Claude. For another model, see [Models](models.md) for its extra and its key.
 
+**The quickest start** needs no key, as it only pretends to have a model:
+
+```sh
+agentcrux new support
+cd support
+agentcrux run
+```
+
+It makes the three files that this page explains. `--model claude` or `--model local` uses a real model.
+
 ## One agent
 
 `agentcrux.toml`:

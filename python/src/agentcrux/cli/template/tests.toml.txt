@@ -1,0 +1,6 @@
+[results]
+refund = "Refunded"      # used instead of a real refund
+
+[[tests]]
+message = "Order 42 arrived broken. Please refund it."
+calls.refund = {order = 42, amount = 19.9}

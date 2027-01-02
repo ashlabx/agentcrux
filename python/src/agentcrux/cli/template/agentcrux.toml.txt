@@ -1,0 +1,33 @@
+name = "NAME"
+model = "MODEL"            # one of the [models] below: demo, claude or local
+max_cost = 0.50           # ask me before a task costs more, in dollars
+max_cost_per_day = 5.00   # and before everything together does, in a day
+
+[agents.support]
+about = "Say what is wrong with an order."
+instructions = """
+You help customers. First look up the order, and wait for the result.
+Then refund broken items: exactly the price that you found.
+"""
+tools = ["find_order", "refund"]   # functions in tools.py
+approval = ["refund"]              # ask me first
+
+[models.demo]             # not a real model: whatever you say, it goes through these replies
+provider = "mock"
+pricing = {input = 0, output = 0}
+extra.replies = [
+    {tool = "find_order", arguments = {order = 42}},
+    {tool = "refund", arguments = {order = 42, amount = 19.9}},
+    "That was the demo. Change `model` in agentcrux.toml to talk to a real one.",
+]
+
+[models.claude]
+provider = "anthropic"
+model = "claude-opus-5-6"
+pricing = {input = 4.00, output = 20.00}   # dollars per million tokens. Check them now and then
+
+[models.local]            # free, on your own computer, with Ollama
+provider = "openai"
+model = "qwen3:1.7b"
+base_url = "http://localhost:11434/v1"
+pricing = {input = 0, output = 0}
