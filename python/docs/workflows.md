@@ -73,6 +73,9 @@ for question in open_questions():
         answer(question, True)
 ```
 
+In a program with [`max_cost`](agent-config.md#spending), a question can also be about money. Then
+`question.limit` is set, and `True` goes on for as much again.
+
 The answers are the same as for [`run_tools()`](tools.md#approving-later). A workflow waits as long
 as it takes, even if you restart the program.
 

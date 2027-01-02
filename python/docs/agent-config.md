@@ -178,8 +178,17 @@ pricing = {input = 4.00, output = 20.00}
 - **`max_cost`** is for one task: a message in a chat, or one run of a workflow. It includes the other
   agents that are asked, and goes on counting after a pause or a crash.
 - **`max_cost_per_day`** is for the whole program, since midnight, tests included.
-- **At the limit, the model isn't called again,** and the task fails with an error. Nothing is left
-  half done. In a chat, send another message to go on with a new `max_cost`.
+- **At the limit, it asks you** before it calls the model again:
+
+  ```text
+  support has spent 0.5012 on this task, and has reached the limit.
+  Go on for another 0.5? [y]es, [n]o, [l]ater:
+  ```
+
+  After a yes it goes on where it was, and repeats nothing. After a no the task fails. Until you
+  answer, it waits, also if you restart the program.
+- **Where nobody can be asked,** it fails with a `CostLimitError`: in `agentcrux test`, and when your
+  own code calls a model in a step.
 - **It can go a little over.** What a reply costs is known only when it is there, and several agents may
   be working at the same time.
 - **You give the prices.** Every model that is used needs [`pricing`](#models), or the program doesn't
@@ -197,8 +206,8 @@ These go at the top of the file, before the first `[section]`, or are sections o
 | --- | --- | --- | --- |
 | `model` | text | required | For all agents: `provider:model`, or a name from `[models]` |
 | `name` | text | | The program's name. By default, its folder's |
-| `max_cost` | number | | [Stop a task](#spending) that has cost this much |
-| `max_cost_per_day` | number | | [Stop everything](#spending) once the program has cost this much today |
+| `max_cost` | number | | [Ask before a task goes on](#spending) that has cost this much |
+| `max_cost_per_day` | number | | [Ask before anything goes on](#spending) once the program has cost this much today |
 | `agents` | sections | required | `[agents.NAME]`: [the agents](#agent-settings) |
 | `models` | sections | | `[models.NAME]`: [models with settings](#models) |
 | `tools` | sections | | `[tools.NAME]`: [servers, documents, memory and code](#tools) |

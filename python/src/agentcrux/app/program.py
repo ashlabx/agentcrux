@@ -80,6 +80,7 @@ class Agent:
             name=self.name,
             chats=self._app.chats,
             stream=True,
+            spending=self._app.spending,
             **self.options(),
         )
 
@@ -135,9 +136,9 @@ class App:
             ConversationsLayerConfig(path=self.folder / "conversations.db")
         )
         self.workflows: list[Callable[..., Any]] = []
-        self._spending = None
+        self.spending = None
         if config.max_cost or config.max_cost_per_day:
-            self._spending = AppSpending(
+            self.spending = AppSpending(
                 self.folder / "spending.db", config.max_cost, config.max_cost_per_day
             )
         self._llms: dict[str, LLMProvider] = {}
@@ -297,7 +298,7 @@ class App:
                     )
                 config = LLMLayerConfig(provider=provider, model=model)
             llm = get_llm_provider(config, observability=self.observability, metrics=self.metrics)
-            self._llms[name] = self._spending.watch(llm) if self._spending else llm
+            self._llms[name] = self.spending.watch(llm) if self.spending else llm
         return self._llms[name]
 
     def _context(self) -> ContextProvider | ContextLayerConfig | None:

@@ -51,6 +51,11 @@ class LLMOutputError(LLMError):
 class CostLimitError(AgentCruxError):
     """A spending limit was reached, so the model wasn't called."""
 
+    per: str | None = None
+    """What the limit is for, "task" or "day", if a person can be asked whether to go on."""
+    spent: float = 0
+    limit: float = 0
+
 
 class DocumentError(AgentCruxError):
     """A document can't be read."""

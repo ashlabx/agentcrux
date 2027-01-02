@@ -142,9 +142,9 @@ class AppConfig(BaseModel):
     """Models with settings, such as prices, by names of your own."""
     agents: dict[str, AgentConfig]
     max_cost: float | None = Field(None, gt=0)
-    """Stop a task once it has cost this much, with all agents that it asks."""
+    """Ask before a task goes on that has cost this much, with all agents that it asks."""
     max_cost_per_day: float | None = Field(None, gt=0)
-    """Stop everything once the program has cost this much since midnight."""
+    """Ask before anything goes on once the program has cost this much since midnight."""
     tools: dict[str, ToolsConfig] = Field(default_factory=dict)
     """Servers, documents, memories and code, by names of your own."""
     context: ContextConfig | None = None

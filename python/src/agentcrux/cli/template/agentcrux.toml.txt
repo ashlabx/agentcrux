@@ -1,7 +1,7 @@
 name = "NAME"
 model = "MODEL"            # one of the [models] below: demo, claude or local
-max_cost = 0.50           # stop a task that has cost this much, in dollars
-max_cost_per_day = 5.00   # stop everything for today
+max_cost = 0.50           # ask me before a task costs more, in dollars
+max_cost_per_day = 5.00   # and before everything together does, in a day
 
 [agents.support]
 about = "Say what is wrong with an order."
