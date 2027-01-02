@@ -1,323 +1,312 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 744 516" width="744" height="516" role="img" aria-labelledby="t">
 <title id="t">A terminal. A new agent is made, and its spending limit is changed in agentcrux.toml. It asks before it refunds an order. It is killed while it pays. Started again, it asks whether the refund went through instead of paying twice.</title>
-<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;fill:#d6deeb;white-space:pre;opacity:0;animation:42.5s step-end infinite}.c{fill:#9ece6a}.q{fill:#ffc777}.k{fill:#ff7a85}.d{fill:#7f8ba3}.u{fill:#d6deeb;fill-opacity:.45}
-@keyframes k0{0%{opacity:0}0.02%{opacity:1}1.34%{opacity:0}to{opacity:0}}#l0{animation-name:k0}@keyframes k1{0%{opacity:0}1.34%{opacity:1}1.6%{opacity:0}to{opacity:0}}#l1{animation-name:k1}@keyframes k2{0%{opacity:0}1.6%{opacity:1}1.88%{opacity:0}to{opacity:0}}#l2{animation-name:k2}@keyframes k3{0%{opacity:0}1.88%{opacity:1}2.11%{opacity:0}to{opacity:0}}#l3{animation-name:k3}@keyframes k4{0%{opacity:0}2.11%{opacity:1}2.34%{opacity:0}to{opacity:0}}#l4{animation-name:k4}@keyframes k5{0%{opacity:0}2.34%{opacity:1}2.62%{opacity:0}to{opacity:0}}#l5{animation-name:k5}@keyframes k6{0%{opacity:0}2.62%{opacity:1}2.94%{opacity:0}to{opacity:0}}#l6{animation-name:k6}@keyframes k7{0%{opacity:0}2.94%{opacity:1}3.21%{opacity:0}to{opacity:0}}#l7{animation-name:k7}@keyframes k8{0%{opacity:0}3.21%{opacity:1}3.48%{opacity:0}to{opacity:0}}#l8{animation-name:k8}@keyframes k9{0%{opacity:0}3.48%{opacity:1}3.7%{opacity:0}to{opacity:0}}#l9{animation-name:k9}@keyframes k10{0%{opacity:0}3.7%{opacity:1}3.92%{opacity:0}to{opacity:0}}#l10{animation-name:k10}@keyframes k11{0%{opacity:0}5.81%{opacity:1}8.3%{opacity:0}to{opacity:0}}#l11{animation-name:k11}@keyframes k12{0%{opacity:0}8.3%{opacity:1}8.69%{opacity:0}to{opacity:0}}#l12{animation-name:k12}@keyframes k13{0%{opacity:0}8.69%{opacity:1}8.91%{opacity:0}to{opacity:0}}#l13{animation-name:k13}@keyframes k14{0%{opacity:0}8.91%{opacity:1}9.17%{opacity:0}to{opacity:0}}#l14{animation-name:k14}@keyframes k15{0%{opacity:0}9.17%{opacity:1}9.4%{opacity:0}to{opacity:0}}#l15{animation-name:k15}@keyframes k16{0%{opacity:0}10.25%{opacity:1}12.82%{opacity:0}to{opacity:0}}#l16{animation-name:k16}@keyframes k17{0%{opacity:0}12.82%{opacity:1}13.03%{opacity:0}to{opacity:0}}#l17{animation-name:k17}@keyframes k18{0%{opacity:0}13.03%{opacity:1}13.36%{opacity:0}to{opacity:0}}#l18{animation-name:k18}@keyframes k19{0%{opacity:0}13.36%{opacity:1}13.64%{opacity:0}to{opacity:0}}#l19{animation-name:k19}@keyframes k20{0%{opacity:0}13.64%{opacity:1}13.85%{opacity:0}to{opacity:0}}#l20{animation-name:k20}@keyframes k21{0%{opacity:0}13.85%{opacity:1}14.08%{opacity:0}to{opacity:0}}#l21{animation-name:k21}@keyframes k22{0%{opacity:0}14.08%{opacity:1}14.35%{opacity:0}to{opacity:0}}#l22{animation-name:k22}@keyframes k23{0%{opacity:0}14.35%{opacity:1}14.6%{opacity:0}to{opacity:0}}#l23{animation-name:k23}@keyframes k24{0%{opacity:0}14.6%{opacity:1}14.83%{opacity:0}to{opacity:0}}#l24{animation-name:k24}@keyframes k25{0%{opacity:0}3.92%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l25{animation-name:k25}@keyframes k26{0%{opacity:0}5.81%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l26{animation-name:k26}@keyframes k27{0%{opacity:0}5.81%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l27{animation-name:k27}@keyframes k28{0%{opacity:0}5.81%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l28{animation-name:k28}@keyframes k29{0%{opacity:0}5.81%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l29{animation-name:k29}@keyframes k30{0%{opacity:0}5.81%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l30{animation-name:k30}@keyframes k31{0%{opacity:0}5.81%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l31{animation-name:k31}@keyframes k32{0%{opacity:0}5.81%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l32{animation-name:k32}@keyframes k33{0%{opacity:0}9.4%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l33{animation-name:k33}@keyframes k34{0%{opacity:0}14.83%{opacity:1}15.87%{opacity:0}to{opacity:0}}#l34{animation-name:k34}@keyframes k35{0%{opacity:0}15.87%{opacity:1}25.43%{opacity:0}to{opacity:0}}#l35{animation-name:k35}#c35{animation-name:k35}@keyframes k36{0%{opacity:0}15.87%{opacity:1}25.43%{opacity:0}to{opacity:0}}#l36{animation-name:k36}@keyframes k37{0%{opacity:0}25.43%{opacity:1}26.03%{opacity:0}to{opacity:0}}#l37{animation-name:k37}#c37{animation-name:k37}@keyframes k38{0%{opacity:0}15.87%{opacity:1}26.03%{opacity:0}to{opacity:0}}#l38{animation-name:k38}@keyframes k39{0%{opacity:0}26.03%{opacity:1}26.65%{opacity:0}to{opacity:0}}#l39{animation-name:k39}#c39{animation-name:k39}@keyframes k40{0%{opacity:0}26.65%{opacity:1}26.87%{opacity:0}to{opacity:0}}#l40{animation-name:k40}#c40{animation-name:k40}@keyframes k41{0%{opacity:0}26.87%{opacity:1}27.09%{opacity:0}to{opacity:0}}#l41{animation-name:k41}#c41{animation-name:k41}@keyframes k42{0%{opacity:0}27.09%{opacity:1}27.32%{opacity:0}to{opacity:0}}#l42{animation-name:k42}#c42{animation-name:k42}@keyframes k43{0%{opacity:0}27.32%{opacity:1}27.65%{opacity:0}to{opacity:0}}#l43{animation-name:k43}#c43{animation-name:k43}@keyframes k44{0%{opacity:0}27.65%{opacity:1}27.87%{opacity:0}to{opacity:0}}#l44{animation-name:k44}#c44{animation-name:k44}@keyframes k45{0%{opacity:0}27.87%{opacity:1}28.09%{opacity:0}to{opacity:0}}#l45{animation-name:k45}#c45{animation-name:k45}@keyframes k46{0%{opacity:0}15.87%{opacity:1}29.73%{opacity:0}to{opacity:0}}#l46{animation-name:k46}@keyframes k47{0%{opacity:0}28.09%{opacity:1}29.73%{opacity:0}to{opacity:0}}#l47{animation-name:k47}#c47{animation-name:k47}@keyframes k48{0%{opacity:0}29.73%{opacity:1}30.24%{opacity:0}to{opacity:0}}#l48{animation-name:k48}#c48{animation-name:k48}@keyframes k49{0%{opacity:0}30.24%{opacity:1}30.73%{opacity:0}to{opacity:0}}#l49{animation-name:k49}#c49{animation-name:k49}@keyframes k50{0%{opacity:0}30.73%{opacity:1}31.23%{opacity:0}to{opacity:0}}#l50{animation-name:k50}#c50{animation-name:k50}@keyframes k51{0%{opacity:0}31.23%{opacity:1}36.5%{opacity:0}to{opacity:0}}#l51{animation-name:k51}#c51{animation-name:k51}@keyframes k52{0%{opacity:0}15.87%{opacity:1}36.5%{opacity:0}to{opacity:0}}#l52{animation-name:k52}@keyframes k53{0%{opacity:0}15.87%{opacity:1}36.5%{opacity:0}to{opacity:0}}#l53{animation-name:k53}@keyframes k54{0%{opacity:0}29.73%{opacity:1}38.16%{opacity:0}to{opacity:0}}#l54{animation-name:k54}@keyframes k55{0%{opacity:0}36.5%{opacity:1}38.16%{opacity:0}to{opacity:0}}#l55{animation-name:k55}@keyframes k56{0%{opacity:0}36.5%{opacity:1}38.16%{opacity:0}to{opacity:0}}#l56{animation-name:k56}@keyframes k57{0%{opacity:0}36.5%{opacity:1}38.16%{opacity:0}to{opacity:0}}#l57{animation-name:k57}@keyframes k58{0%{opacity:0}36.5%{opacity:1}38.16%{opacity:0}to{opacity:0}}#l58{animation-name:k58}@keyframes k59{0%{opacity:0}38.16%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l59{animation-name:k59}@keyframes k60{0%{opacity:0}25.43%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l60{animation-name:k60}@keyframes k61{0%{opacity:0}26.03%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l61{animation-name:k61}@keyframes k62{0%{opacity:0}38.16%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l62{animation-name:k62}#c62{animation-name:k62}@keyframes k63{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l63{animation-name:k63}@keyframes k64{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l64{animation-name:k64}@keyframes k65{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l65{animation-name:k65}@keyframes k66{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l66{animation-name:k66}@keyframes k67{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l67{animation-name:k67}@keyframes k68{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l68{animation-name:k68}@keyframes k69{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l69{animation-name:k69}@keyframes k70{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l70{animation-name:k70}@keyframes k71{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l71{animation-name:k71}@keyframes k72{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l72{animation-name:k72}@keyframes k73{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l73{animation-name:k73}@keyframes k74{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l74{animation-name:k74}@keyframes k75{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l75{animation-name:k75}@keyframes k76{0%{opacity:0}15.87%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l76{animation-name:k76}@keyframes k77{0%{opacity:0}38.16%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l77{animation-name:k77}@keyframes k78{0%{opacity:0}38.16%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l78{animation-name:k78}@keyframes k79{0%{opacity:0}38.16%{opacity:1}40.28%{opacity:0}to{opacity:0}}#l79{animation-name:k79}@keyframes k80{0%{opacity:0}40.28%{opacity:1}43.87%{opacity:0}to{opacity:0}}#l80{animation-name:k80}@keyframes k81{0%{opacity:0}43.87%{opacity:1}44.09%{opacity:0}to{opacity:0}}#l81{animation-name:k81}@keyframes k82{0%{opacity:0}44.09%{opacity:1}44.32%{opacity:0}to{opacity:0}}#l82{animation-name:k82}@keyframes k83{0%{opacity:0}44.32%{opacity:1}44.6%{opacity:0}to{opacity:0}}#l83{animation-name:k83}@keyframes k84{0%{opacity:0}44.6%{opacity:1}44.88%{opacity:0}to{opacity:0}}#l84{animation-name:k84}@keyframes k85{0%{opacity:0}44.88%{opacity:1}45.1%{opacity:0}to{opacity:0}}#l85{animation-name:k85}@keyframes k86{0%{opacity:0}45.1%{opacity:1}45.33%{opacity:0}to{opacity:0}}#l86{animation-name:k86}@keyframes k87{0%{opacity:0}48.54%{opacity:1}50.99%{opacity:0}to{opacity:0}}#l87{animation-name:k87}@keyframes k88{0%{opacity:0}50.99%{opacity:1}51.22%{opacity:0}to{opacity:0}}#l88{animation-name:k88}@keyframes k89{0%{opacity:0}51.22%{opacity:1}51.45%{opacity:0}to{opacity:0}}#l89{animation-name:k89}@keyframes k90{0%{opacity:0}51.45%{opacity:1}51.67%{opacity:0}to{opacity:0}}#l90{animation-name:k90}@keyframes k91{0%{opacity:0}51.67%{opacity:1}52.01%{opacity:0}to{opacity:0}}#l91{animation-name:k91}@keyframes k92{0%{opacity:0}52.01%{opacity:1}52.23%{opacity:0}to{opacity:0}}#l92{animation-name:k92}@keyframes k93{0%{opacity:0}52.23%{opacity:1}52.46%{opacity:0}to{opacity:0}}#l93{animation-name:k93}@keyframes k94{0%{opacity:0}52.46%{opacity:1}52.68%{opacity:0}to{opacity:0}}#l94{animation-name:k94}@keyframes k95{0%{opacity:0}52.68%{opacity:1}52.96%{opacity:0}to{opacity:0}}#l95{animation-name:k95}@keyframes k96{0%{opacity:0}52.96%{opacity:1}53.19%{opacity:0}to{opacity:0}}#l96{animation-name:k96}@keyframes k97{0%{opacity:0}53.19%{opacity:1}53.41%{opacity:0}to{opacity:0}}#l97{animation-name:k97}@keyframes k98{0%{opacity:0}53.41%{opacity:1}53.63%{opacity:0}to{opacity:0}}#l98{animation-name:k98}@keyframes k99{0%{opacity:0}53.63%{opacity:1}53.94%{opacity:0}to{opacity:0}}#l99{animation-name:k99}@keyframes k100{0%{opacity:0}53.94%{opacity:1}54.17%{opacity:0}to{opacity:0}}#l100{animation-name:k100}@keyframes k101{0%{opacity:0}54.17%{opacity:1}54.4%{opacity:0}to{opacity:0}}#l101{animation-name:k101}@keyframes k102{0%{opacity:0}54.4%{opacity:1}54.78%{opacity:0}to{opacity:0}}#l102{animation-name:k102}@keyframes k103{0%{opacity:0}54.78%{opacity:1}55.01%{opacity:0}to{opacity:0}}#l103{animation-name:k103}@keyframes k104{0%{opacity:0}55.01%{opacity:1}55.24%{opacity:0}to{opacity:0}}#l104{animation-name:k104}@keyframes k105{0%{opacity:0}55.24%{opacity:1}55.62%{opacity:0}to{opacity:0}}#l105{animation-name:k105}@keyframes k106{0%{opacity:0}55.62%{opacity:1}55.88%{opacity:0}to{opacity:0}}#l106{animation-name:k106}@keyframes k107{0%{opacity:0}56.99%{opacity:1}61.92%{opacity:0}to{opacity:0}}#l107{animation-name:k107}@keyframes k108{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l108{animation-name:k108}@keyframes k109{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l109{animation-name:k109}@keyframes k110{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l110{animation-name:k110}@keyframes k111{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l111{animation-name:k111}@keyframes k112{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l112{animation-name:k112}@keyframes k113{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l113{animation-name:k113}@keyframes k114{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l114{animation-name:k114}@keyframes k115{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l115{animation-name:k115}@keyframes k116{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l116{animation-name:k116}@keyframes k117{0%{opacity:0}40.28%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l117{animation-name:k117}@keyframes k118{0%{opacity:0}45.33%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l118{animation-name:k118}@keyframes k119{0%{opacity:0}48.54%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l119{animation-name:k119}@keyframes k120{0%{opacity:0}48.54%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l120{animation-name:k120}@keyframes k121{0%{opacity:0}55.88%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l121{animation-name:k121}@keyframes k122{0%{opacity:0}56.99%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l122{animation-name:k122}@keyframes k123{0%{opacity:0}56.99%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l123{animation-name:k123}@keyframes k124{0%{opacity:0}56.99%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l124{animation-name:k124}@keyframes k125{0%{opacity:0}56.99%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l125{animation-name:k125}@keyframes k126{0%{opacity:0}61.92%{opacity:1}65.06%{opacity:0}to{opacity:0}}#l126{animation-name:k126}@keyframes k127{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l127{animation-name:k127}@keyframes k128{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l128{animation-name:k128}@keyframes k129{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l129{animation-name:k129}@keyframes k130{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l130{animation-name:k130}@keyframes k131{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l131{animation-name:k131}@keyframes k132{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l132{animation-name:k132}@keyframes k133{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l133{animation-name:k133}@keyframes k134{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l134{animation-name:k134}@keyframes k135{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l135{animation-name:k135}@keyframes k136{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l136{animation-name:k136}@keyframes k137{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l137{animation-name:k137}@keyframes k138{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l138{animation-name:k138}@keyframes k139{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l139{animation-name:k139}@keyframes k140{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l140{animation-name:k140}@keyframes k141{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l141{animation-name:k141}@keyframes k142{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l142{animation-name:k142}@keyframes k143{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l143{animation-name:k143}@keyframes k144{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l144{animation-name:k144}@keyframes k145{0%{opacity:0}65.06%{opacity:1}68.81%{opacity:0}to{opacity:0}}#l145{animation-name:k145}@keyframes k146{0%{opacity:0}68.81%{opacity:1}73.7%{opacity:0}to{opacity:0}}#l146{animation-name:k146}@keyframes k147{0%{opacity:0}73.7%{opacity:1}73.97%{opacity:0}to{opacity:0}}#l147{animation-name:k147}@keyframes k148{0%{opacity:0}73.97%{opacity:1}74.2%{opacity:0}to{opacity:0}}#l148{animation-name:k148}@keyframes k149{0%{opacity:0}74.2%{opacity:1}74.43%{opacity:0}to{opacity:0}}#l149{animation-name:k149}@keyframes k150{0%{opacity:0}74.43%{opacity:1}74.65%{opacity:0}to{opacity:0}}#l150{animation-name:k150}@keyframes k151{0%{opacity:0}74.65%{opacity:1}74.93%{opacity:0}to{opacity:0}}#l151{animation-name:k151}@keyframes k152{0%{opacity:0}74.93%{opacity:1}75.2%{opacity:0}to{opacity:0}}#l152{animation-name:k152}@keyframes k153{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l153{animation-name:k153}@keyframes k154{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l154{animation-name:k154}@keyframes k155{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l155{animation-name:k155}@keyframes k156{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l156{animation-name:k156}@keyframes k157{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l157{animation-name:k157}@keyframes k158{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l158{animation-name:k158}@keyframes k159{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l159{animation-name:k159}@keyframes k160{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l160{animation-name:k160}@keyframes k161{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l161{animation-name:k161}@keyframes k162{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l162{animation-name:k162}@keyframes k163{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l163{animation-name:k163}@keyframes k164{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l164{animation-name:k164}@keyframes k165{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l165{animation-name:k165}@keyframes k166{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l166{animation-name:k166}@keyframes k167{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l167{animation-name:k167}@keyframes k168{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l168{animation-name:k168}@keyframes k169{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l169{animation-name:k169}@keyframes k170{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l170{animation-name:k170}@keyframes k171{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l171{animation-name:k171}@keyframes k172{0%{opacity:0}68.81%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l172{animation-name:k172}@keyframes k173{0%{opacity:0}75.2%{opacity:1}76.03%{opacity:0}to{opacity:0}}#l173{animation-name:k173}@keyframes k174{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l174{animation-name:k174}@keyframes k175{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l175{animation-name:k175}@keyframes k176{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l176{animation-name:k176}@keyframes k177{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l177{animation-name:k177}@keyframes k178{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l178{animation-name:k178}@keyframes k179{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l179{animation-name:k179}@keyframes k180{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l180{animation-name:k180}@keyframes k181{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l181{animation-name:k181}@keyframes k182{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l182{animation-name:k182}@keyframes k183{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l183{animation-name:k183}@keyframes k184{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l184{animation-name:k184}@keyframes k185{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l185{animation-name:k185}@keyframes k186{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l186{animation-name:k186}@keyframes k187{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l187{animation-name:k187}@keyframes k188{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l188{animation-name:k188}@keyframes k189{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l189{animation-name:k189}@keyframes k190{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l190{animation-name:k190}@keyframes k191{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l191{animation-name:k191}@keyframes k192{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l192{animation-name:k192}@keyframes k193{0%{opacity:0}76.03%{opacity:1}78.13%{opacity:0}to{opacity:0}}#l193{animation-name:k193}@keyframes k194{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l194{animation-name:k194}@keyframes k195{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l195{animation-name:k195}@keyframes k196{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l196{animation-name:k196}@keyframes k197{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l197{animation-name:k197}@keyframes k198{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l198{animation-name:k198}@keyframes k199{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l199{animation-name:k199}@keyframes k200{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l200{animation-name:k200}@keyframes k201{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l201{animation-name:k201}@keyframes k202{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l202{animation-name:k202}@keyframes k203{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l203{animation-name:k203}@keyframes k204{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l204{animation-name:k204}@keyframes k205{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l205{animation-name:k205}@keyframes k206{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l206{animation-name:k206}@keyframes k207{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l207{animation-name:k207}@keyframes k208{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l208{animation-name:k208}@keyframes k209{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l209{animation-name:k209}@keyframes k210{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l210{animation-name:k210}@keyframes k211{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l211{animation-name:k211}@keyframes k212{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l212{animation-name:k212}@keyframes k213{0%{opacity:0}78.13%{opacity:1}80.75%{opacity:0}to{opacity:0}}#l213{animation-name:k213}@keyframes k214{0%{opacity:0}80.75%{opacity:1}85.93%{opacity:0}to{opacity:0}}#l214{animation-name:k214}@keyframes k215{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l215{animation-name:k215}@keyframes k216{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l216{animation-name:k216}@keyframes k217{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l217{animation-name:k217}@keyframes k218{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l218{animation-name:k218}@keyframes k219{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l219{animation-name:k219}@keyframes k220{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l220{animation-name:k220}@keyframes k221{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l221{animation-name:k221}@keyframes k222{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l222{animation-name:k222}@keyframes k223{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l223{animation-name:k223}@keyframes k224{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l224{animation-name:k224}@keyframes k225{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l225{animation-name:k225}@keyframes k226{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l226{animation-name:k226}@keyframes k227{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l227{animation-name:k227}@keyframes k228{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l228{animation-name:k228}@keyframes k229{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l229{animation-name:k229}@keyframes k230{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l230{animation-name:k230}@keyframes k231{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l231{animation-name:k231}@keyframes k232{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l232{animation-name:k232}@keyframes k233{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l233{animation-name:k233}@keyframes k234{0%{opacity:0}80.75%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l234{animation-name:k234}@keyframes k235{0%{opacity:0}85.93%{opacity:1}86.77%{opacity:0}to{opacity:0}}#l235{animation-name:k235}@keyframes k236{0%{opacity:0}86.77%{opacity:1}89.32%{opacity:0}to{opacity:0}}#l236{animation-name:k236}@keyframes k237{0%{opacity:0}89.32%{opacity:1}89.58%{opacity:0}to{opacity:0}}#l237{animation-name:k237}@keyframes k238{0%{opacity:0}89.58%{opacity:1}89.8%{opacity:0}to{opacity:0}}#l238{animation-name:k238}@keyframes k239{0%{opacity:0}89.8%{opacity:1}90.02%{opacity:0}to{opacity:0}}#l239{animation-name:k239}@keyframes k240{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l240{animation-name:k240}@keyframes k241{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l241{animation-name:k241}@keyframes k242{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l242{animation-name:k242}@keyframes k243{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l243{animation-name:k243}@keyframes k244{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l244{animation-name:k244}@keyframes k245{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l245{animation-name:k245}@keyframes k246{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l246{animation-name:k246}@keyframes k247{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l247{animation-name:k247}@keyframes k248{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l248{animation-name:k248}@keyframes k249{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l249{animation-name:k249}@keyframes k250{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l250{animation-name:k250}@keyframes k251{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l251{animation-name:k251}@keyframes k252{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l252{animation-name:k252}@keyframes k253{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l253{animation-name:k253}@keyframes k254{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l254{animation-name:k254}@keyframes k255{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l255{animation-name:k255}@keyframes k256{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l256{animation-name:k256}@keyframes k257{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l257{animation-name:k257}@keyframes k258{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l258{animation-name:k258}@keyframes k259{0%{opacity:0}86.77%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l259{animation-name:k259}@keyframes k260{0%{opacity:0}90.02%{opacity:1}90.97%{opacity:0}to{opacity:0}}#l260{animation-name:k260}@keyframes k261{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l261{animation-name:k261}@keyframes k262{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l262{animation-name:k262}@keyframes k263{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l263{animation-name:k263}@keyframes k264{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l264{animation-name:k264}@keyframes k265{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l265{animation-name:k265}@keyframes k266{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l266{animation-name:k266}@keyframes k267{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l267{animation-name:k267}@keyframes k268{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l268{animation-name:k268}@keyframes k269{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l269{animation-name:k269}@keyframes k270{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l270{animation-name:k270}@keyframes k271{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l271{animation-name:k271}@keyframes k272{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l272{animation-name:k272}@keyframes k273{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l273{animation-name:k273}@keyframes k274{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l274{animation-name:k274}@keyframes k275{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l275{animation-name:k275}@keyframes k276{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l276{animation-name:k276}@keyframes k277{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l277{animation-name:k277}@keyframes k278{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l278{animation-name:k278}@keyframes k279{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l279{animation-name:k279}@keyframes k280{0%{opacity:0}90.97%{opacity:1}91.75%{opacity:0}to{opacity:0}}#l280{animation-name:k280}@keyframes k281{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l281{animation-name:k281}@keyframes k282{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l282{animation-name:k282}@keyframes k283{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l283{animation-name:k283}@keyframes k284{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l284{animation-name:k284}@keyframes k285{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l285{animation-name:k285}@keyframes k286{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l286{animation-name:k286}@keyframes k287{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l287{animation-name:k287}@keyframes k288{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l288{animation-name:k288}@keyframes k289{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l289{animation-name:k289}@keyframes k290{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l290{animation-name:k290}@keyframes k291{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l291{animation-name:k291}@keyframes k292{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l292{animation-name:k292}@keyframes k293{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l293{animation-name:k293}@keyframes k294{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l294{animation-name:k294}@keyframes k295{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l295{animation-name:k295}@keyframes k296{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l296{animation-name:k296}@keyframes k297{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l297{animation-name:k297}@keyframes k298{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l298{animation-name:k298}@keyframes k299{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l299{animation-name:k299}@keyframes k300{0%{opacity:0}91.75%{opacity:1}to{opacity:1}}#l300{animation-name:k300}
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;fill:#d6deeb;white-space:pre;opacity:0;animation:41.6s step-end infinite}.c{fill:#9ece6a}.q{fill:#ffc777}.k{fill:#ff7a85}.d{fill:#7f8ba3}.u{fill:#d6deeb;fill-opacity:.45}
+@keyframes k0{0%{opacity:0}3.96%{opacity:1}6.5%{opacity:0}to{opacity:0}}#l0{animation-name:k0}@keyframes k1{0%{opacity:0}6.5%{opacity:1}6.89%{opacity:0}to{opacity:0}}#l1{animation-name:k1}@keyframes k2{0%{opacity:0}6.89%{opacity:1}7.12%{opacity:0}to{opacity:0}}#l2{animation-name:k2}@keyframes k3{0%{opacity:0}7.12%{opacity:1}7.39%{opacity:0}to{opacity:0}}#l3{animation-name:k3}@keyframes k4{0%{opacity:0}7.39%{opacity:1}7.62%{opacity:0}to{opacity:0}}#l4{animation-name:k4}@keyframes k5{0%{opacity:0}8.48%{opacity:1}11.1%{opacity:0}to{opacity:0}}#l5{animation-name:k5}@keyframes k6{0%{opacity:0}11.1%{opacity:1}11.32%{opacity:0}to{opacity:0}}#l6{animation-name:k6}@keyframes k7{0%{opacity:0}11.32%{opacity:1}11.66%{opacity:0}to{opacity:0}}#l7{animation-name:k7}@keyframes k8{0%{opacity:0}11.66%{opacity:1}11.94%{opacity:0}to{opacity:0}}#l8{animation-name:k8}@keyframes k9{0%{opacity:0}11.94%{opacity:1}12.16%{opacity:0}to{opacity:0}}#l9{animation-name:k9}@keyframes k10{0%{opacity:0}12.16%{opacity:1}12.39%{opacity:0}to{opacity:0}}#l10{animation-name:k10}@keyframes k11{0%{opacity:0}12.39%{opacity:1}12.66%{opacity:0}to{opacity:0}}#l11{animation-name:k11}@keyframes k12{0%{opacity:0}12.66%{opacity:1}12.92%{opacity:0}to{opacity:0}}#l12{animation-name:k12}@keyframes k13{0%{opacity:0}12.92%{opacity:1}13.16%{opacity:0}to{opacity:0}}#l13{animation-name:k13}@keyframes k14{0%{opacity:0}0%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l14{animation-name:k14}@keyframes k15{0%{opacity:0}3.96%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l15{animation-name:k15}@keyframes k16{0%{opacity:0}3.96%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l16{animation-name:k16}@keyframes k17{0%{opacity:0}3.96%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l17{animation-name:k17}@keyframes k18{0%{opacity:0}3.96%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l18{animation-name:k18}@keyframes k19{0%{opacity:0}3.96%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l19{animation-name:k19}@keyframes k20{0%{opacity:0}3.96%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l20{animation-name:k20}@keyframes k21{0%{opacity:0}3.96%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l21{animation-name:k21}@keyframes k22{0%{opacity:0}7.62%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l22{animation-name:k22}@keyframes k23{0%{opacity:0}13.16%{opacity:1}14.21%{opacity:0}to{opacity:0}}#l23{animation-name:k23}@keyframes k24{0%{opacity:0}14.21%{opacity:1}23.96%{opacity:0}to{opacity:0}}#l24{animation-name:k24}#c24{animation-name:k24}@keyframes k25{0%{opacity:0}14.21%{opacity:1}23.96%{opacity:0}to{opacity:0}}#l25{animation-name:k25}@keyframes k26{0%{opacity:0}23.96%{opacity:1}24.58%{opacity:0}to{opacity:0}}#l26{animation-name:k26}#c26{animation-name:k26}@keyframes k27{0%{opacity:0}14.21%{opacity:1}24.58%{opacity:0}to{opacity:0}}#l27{animation-name:k27}@keyframes k28{0%{opacity:0}24.58%{opacity:1}25.2%{opacity:0}to{opacity:0}}#l28{animation-name:k28}#c28{animation-name:k28}@keyframes k29{0%{opacity:0}25.2%{opacity:1}25.44%{opacity:0}to{opacity:0}}#l29{animation-name:k29}#c29{animation-name:k29}@keyframes k30{0%{opacity:0}25.44%{opacity:1}25.66%{opacity:0}to{opacity:0}}#l30{animation-name:k30}#c30{animation-name:k30}@keyframes k31{0%{opacity:0}25.66%{opacity:1}25.89%{opacity:0}to{opacity:0}}#l31{animation-name:k31}#c31{animation-name:k31}@keyframes k32{0%{opacity:0}25.89%{opacity:1}26.22%{opacity:0}to{opacity:0}}#l32{animation-name:k32}#c32{animation-name:k32}@keyframes k33{0%{opacity:0}26.22%{opacity:1}26.45%{opacity:0}to{opacity:0}}#l33{animation-name:k33}#c33{animation-name:k33}@keyframes k34{0%{opacity:0}26.45%{opacity:1}26.68%{opacity:0}to{opacity:0}}#l34{animation-name:k34}#c34{animation-name:k34}@keyframes k35{0%{opacity:0}14.21%{opacity:1}28.35%{opacity:0}to{opacity:0}}#l35{animation-name:k35}@keyframes k36{0%{opacity:0}26.68%{opacity:1}28.35%{opacity:0}to{opacity:0}}#l36{animation-name:k36}#c36{animation-name:k36}@keyframes k37{0%{opacity:0}28.35%{opacity:1}28.86%{opacity:0}to{opacity:0}}#l37{animation-name:k37}#c37{animation-name:k37}@keyframes k38{0%{opacity:0}28.86%{opacity:1}29.36%{opacity:0}to{opacity:0}}#l38{animation-name:k38}#c38{animation-name:k38}@keyframes k39{0%{opacity:0}29.36%{opacity:1}29.88%{opacity:0}to{opacity:0}}#l39{animation-name:k39}#c39{animation-name:k39}@keyframes k40{0%{opacity:0}29.88%{opacity:1}35.25%{opacity:0}to{opacity:0}}#l40{animation-name:k40}#c40{animation-name:k40}@keyframes k41{0%{opacity:0}14.21%{opacity:1}35.25%{opacity:0}to{opacity:0}}#l41{animation-name:k41}@keyframes k42{0%{opacity:0}14.21%{opacity:1}35.25%{opacity:0}to{opacity:0}}#l42{animation-name:k42}@keyframes k43{0%{opacity:0}28.35%{opacity:1}36.95%{opacity:0}to{opacity:0}}#l43{animation-name:k43}@keyframes k44{0%{opacity:0}35.25%{opacity:1}36.95%{opacity:0}to{opacity:0}}#l44{animation-name:k44}@keyframes k45{0%{opacity:0}35.25%{opacity:1}36.95%{opacity:0}to{opacity:0}}#l45{animation-name:k45}@keyframes k46{0%{opacity:0}35.25%{opacity:1}36.95%{opacity:0}to{opacity:0}}#l46{animation-name:k46}@keyframes k47{0%{opacity:0}35.25%{opacity:1}36.95%{opacity:0}to{opacity:0}}#l47{animation-name:k47}@keyframes k48{0%{opacity:0}36.95%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l48{animation-name:k48}@keyframes k49{0%{opacity:0}23.96%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l49{animation-name:k49}@keyframes k50{0%{opacity:0}24.58%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l50{animation-name:k50}@keyframes k51{0%{opacity:0}36.95%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l51{animation-name:k51}#c51{animation-name:k51}@keyframes k52{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l52{animation-name:k52}@keyframes k53{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l53{animation-name:k53}@keyframes k54{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l54{animation-name:k54}@keyframes k55{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l55{animation-name:k55}@keyframes k56{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l56{animation-name:k56}@keyframes k57{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l57{animation-name:k57}@keyframes k58{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l58{animation-name:k58}@keyframes k59{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l59{animation-name:k59}@keyframes k60{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l60{animation-name:k60}@keyframes k61{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l61{animation-name:k61}@keyframes k62{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l62{animation-name:k62}@keyframes k63{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l63{animation-name:k63}@keyframes k64{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l64{animation-name:k64}@keyframes k65{0%{opacity:0}14.21%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l65{animation-name:k65}@keyframes k66{0%{opacity:0}36.95%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l66{animation-name:k66}@keyframes k67{0%{opacity:0}36.95%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l67{animation-name:k67}@keyframes k68{0%{opacity:0}36.95%{opacity:1}39.11%{opacity:0}to{opacity:0}}#l68{animation-name:k68}@keyframes k69{0%{opacity:0}39.11%{opacity:1}42.76%{opacity:0}to{opacity:0}}#l69{animation-name:k69}@keyframes k70{0%{opacity:0}42.76%{opacity:1}42.99%{opacity:0}to{opacity:0}}#l70{animation-name:k70}@keyframes k71{0%{opacity:0}42.99%{opacity:1}43.22%{opacity:0}to{opacity:0}}#l71{animation-name:k71}@keyframes k72{0%{opacity:0}43.22%{opacity:1}43.51%{opacity:0}to{opacity:0}}#l72{animation-name:k72}@keyframes k73{0%{opacity:0}43.51%{opacity:1}43.79%{opacity:0}to{opacity:0}}#l73{animation-name:k73}@keyframes k74{0%{opacity:0}43.79%{opacity:1}44.02%{opacity:0}to{opacity:0}}#l74{animation-name:k74}@keyframes k75{0%{opacity:0}44.02%{opacity:1}44.25%{opacity:0}to{opacity:0}}#l75{animation-name:k75}@keyframes k76{0%{opacity:0}47.53%{opacity:1}50.03%{opacity:0}to{opacity:0}}#l76{animation-name:k76}@keyframes k77{0%{opacity:0}50.03%{opacity:1}50.26%{opacity:0}to{opacity:0}}#l77{animation-name:k77}@keyframes k78{0%{opacity:0}50.26%{opacity:1}50.49%{opacity:0}to{opacity:0}}#l78{animation-name:k78}@keyframes k79{0%{opacity:0}50.49%{opacity:1}50.72%{opacity:0}to{opacity:0}}#l79{animation-name:k79}@keyframes k80{0%{opacity:0}50.72%{opacity:1}51.07%{opacity:0}to{opacity:0}}#l80{animation-name:k80}@keyframes k81{0%{opacity:0}51.07%{opacity:1}51.29%{opacity:0}to{opacity:0}}#l81{animation-name:k81}@keyframes k82{0%{opacity:0}51.29%{opacity:1}51.52%{opacity:0}to{opacity:0}}#l82{animation-name:k82}@keyframes k83{0%{opacity:0}51.52%{opacity:1}51.75%{opacity:0}to{opacity:0}}#l83{animation-name:k83}@keyframes k84{0%{opacity:0}51.75%{opacity:1}52.03%{opacity:0}to{opacity:0}}#l84{animation-name:k84}@keyframes k85{0%{opacity:0}52.03%{opacity:1}52.26%{opacity:0}to{opacity:0}}#l85{animation-name:k85}@keyframes k86{0%{opacity:0}52.26%{opacity:1}52.49%{opacity:0}to{opacity:0}}#l86{animation-name:k86}@keyframes k87{0%{opacity:0}52.49%{opacity:1}52.71%{opacity:0}to{opacity:0}}#l87{animation-name:k87}@keyframes k88{0%{opacity:0}52.71%{opacity:1}53.03%{opacity:0}to{opacity:0}}#l88{animation-name:k88}@keyframes k89{0%{opacity:0}53.03%{opacity:1}53.27%{opacity:0}to{opacity:0}}#l89{animation-name:k89}@keyframes k90{0%{opacity:0}53.27%{opacity:1}53.51%{opacity:0}to{opacity:0}}#l90{animation-name:k90}@keyframes k91{0%{opacity:0}53.51%{opacity:1}53.89%{opacity:0}to{opacity:0}}#l91{animation-name:k91}@keyframes k92{0%{opacity:0}53.89%{opacity:1}54.13%{opacity:0}to{opacity:0}}#l92{animation-name:k92}@keyframes k93{0%{opacity:0}54.13%{opacity:1}54.36%{opacity:0}to{opacity:0}}#l93{animation-name:k93}@keyframes k94{0%{opacity:0}54.36%{opacity:1}54.74%{opacity:0}to{opacity:0}}#l94{animation-name:k94}@keyframes k95{0%{opacity:0}54.74%{opacity:1}55.01%{opacity:0}to{opacity:0}}#l95{animation-name:k95}@keyframes k96{0%{opacity:0}56.14%{opacity:1}61.17%{opacity:0}to{opacity:0}}#l96{animation-name:k96}@keyframes k97{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l97{animation-name:k97}@keyframes k98{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l98{animation-name:k98}@keyframes k99{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l99{animation-name:k99}@keyframes k100{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l100{animation-name:k100}@keyframes k101{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l101{animation-name:k101}@keyframes k102{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l102{animation-name:k102}@keyframes k103{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l103{animation-name:k103}@keyframes k104{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l104{animation-name:k104}@keyframes k105{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l105{animation-name:k105}@keyframes k106{0%{opacity:0}39.11%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l106{animation-name:k106}@keyframes k107{0%{opacity:0}44.25%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l107{animation-name:k107}@keyframes k108{0%{opacity:0}47.53%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l108{animation-name:k108}@keyframes k109{0%{opacity:0}47.53%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l109{animation-name:k109}@keyframes k110{0%{opacity:0}55.01%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l110{animation-name:k110}@keyframes k111{0%{opacity:0}56.14%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l111{animation-name:k111}@keyframes k112{0%{opacity:0}56.14%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l112{animation-name:k112}@keyframes k113{0%{opacity:0}56.14%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l113{animation-name:k113}@keyframes k114{0%{opacity:0}56.14%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l114{animation-name:k114}@keyframes k115{0%{opacity:0}61.17%{opacity:1}64.37%{opacity:0}to{opacity:0}}#l115{animation-name:k115}@keyframes k116{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l116{animation-name:k116}@keyframes k117{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l117{animation-name:k117}@keyframes k118{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l118{animation-name:k118}@keyframes k119{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l119{animation-name:k119}@keyframes k120{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l120{animation-name:k120}@keyframes k121{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l121{animation-name:k121}@keyframes k122{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l122{animation-name:k122}@keyframes k123{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l123{animation-name:k123}@keyframes k124{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l124{animation-name:k124}@keyframes k125{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l125{animation-name:k125}@keyframes k126{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l126{animation-name:k126}@keyframes k127{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l127{animation-name:k127}@keyframes k128{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l128{animation-name:k128}@keyframes k129{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l129{animation-name:k129}@keyframes k130{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l130{animation-name:k130}@keyframes k131{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l131{animation-name:k131}@keyframes k132{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l132{animation-name:k132}@keyframes k133{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l133{animation-name:k133}@keyframes k134{0%{opacity:0}64.37%{opacity:1}68.2%{opacity:0}to{opacity:0}}#l134{animation-name:k134}@keyframes k135{0%{opacity:0}68.2%{opacity:1}73.19%{opacity:0}to{opacity:0}}#l135{animation-name:k135}@keyframes k136{0%{opacity:0}73.19%{opacity:1}73.46%{opacity:0}to{opacity:0}}#l136{animation-name:k136}@keyframes k137{0%{opacity:0}73.46%{opacity:1}73.69%{opacity:0}to{opacity:0}}#l137{animation-name:k137}@keyframes k138{0%{opacity:0}73.69%{opacity:1}73.93%{opacity:0}to{opacity:0}}#l138{animation-name:k138}@keyframes k139{0%{opacity:0}73.93%{opacity:1}74.15%{opacity:0}to{opacity:0}}#l139{animation-name:k139}@keyframes k140{0%{opacity:0}74.15%{opacity:1}74.44%{opacity:0}to{opacity:0}}#l140{animation-name:k140}@keyframes k141{0%{opacity:0}74.44%{opacity:1}74.71%{opacity:0}to{opacity:0}}#l141{animation-name:k141}@keyframes k142{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l142{animation-name:k142}@keyframes k143{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l143{animation-name:k143}@keyframes k144{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l144{animation-name:k144}@keyframes k145{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l145{animation-name:k145}@keyframes k146{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l146{animation-name:k146}@keyframes k147{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l147{animation-name:k147}@keyframes k148{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l148{animation-name:k148}@keyframes k149{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l149{animation-name:k149}@keyframes k150{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l150{animation-name:k150}@keyframes k151{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l151{animation-name:k151}@keyframes k152{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l152{animation-name:k152}@keyframes k153{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l153{animation-name:k153}@keyframes k154{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l154{animation-name:k154}@keyframes k155{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l155{animation-name:k155}@keyframes k156{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l156{animation-name:k156}@keyframes k157{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l157{animation-name:k157}@keyframes k158{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l158{animation-name:k158}@keyframes k159{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l159{animation-name:k159}@keyframes k160{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l160{animation-name:k160}@keyframes k161{0%{opacity:0}68.2%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l161{animation-name:k161}@keyframes k162{0%{opacity:0}74.71%{opacity:1}75.56%{opacity:0}to{opacity:0}}#l162{animation-name:k162}@keyframes k163{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l163{animation-name:k163}@keyframes k164{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l164{animation-name:k164}@keyframes k165{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l165{animation-name:k165}@keyframes k166{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l166{animation-name:k166}@keyframes k167{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l167{animation-name:k167}@keyframes k168{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l168{animation-name:k168}@keyframes k169{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l169{animation-name:k169}@keyframes k170{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l170{animation-name:k170}@keyframes k171{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l171{animation-name:k171}@keyframes k172{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l172{animation-name:k172}@keyframes k173{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l173{animation-name:k173}@keyframes k174{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l174{animation-name:k174}@keyframes k175{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l175{animation-name:k175}@keyframes k176{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l176{animation-name:k176}@keyframes k177{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l177{animation-name:k177}@keyframes k178{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l178{animation-name:k178}@keyframes k179{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l179{animation-name:k179}@keyframes k180{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l180{animation-name:k180}@keyframes k181{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l181{animation-name:k181}@keyframes k182{0%{opacity:0}75.56%{opacity:1}77.69%{opacity:0}to{opacity:0}}#l182{animation-name:k182}@keyframes k183{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l183{animation-name:k183}@keyframes k184{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l184{animation-name:k184}@keyframes k185{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l185{animation-name:k185}@keyframes k186{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l186{animation-name:k186}@keyframes k187{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l187{animation-name:k187}@keyframes k188{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l188{animation-name:k188}@keyframes k189{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l189{animation-name:k189}@keyframes k190{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l190{animation-name:k190}@keyframes k191{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l191{animation-name:k191}@keyframes k192{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l192{animation-name:k192}@keyframes k193{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l193{animation-name:k193}@keyframes k194{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l194{animation-name:k194}@keyframes k195{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l195{animation-name:k195}@keyframes k196{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l196{animation-name:k196}@keyframes k197{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l197{animation-name:k197}@keyframes k198{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l198{animation-name:k198}@keyframes k199{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l199{animation-name:k199}@keyframes k200{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l200{animation-name:k200}@keyframes k201{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l201{animation-name:k201}@keyframes k202{0%{opacity:0}77.69%{opacity:1}80.37%{opacity:0}to{opacity:0}}#l202{animation-name:k202}@keyframes k203{0%{opacity:0}80.37%{opacity:1}85.66%{opacity:0}to{opacity:0}}#l203{animation-name:k203}@keyframes k204{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l204{animation-name:k204}@keyframes k205{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l205{animation-name:k205}@keyframes k206{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l206{animation-name:k206}@keyframes k207{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l207{animation-name:k207}@keyframes k208{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l208{animation-name:k208}@keyframes k209{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l209{animation-name:k209}@keyframes k210{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l210{animation-name:k210}@keyframes k211{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l211{animation-name:k211}@keyframes k212{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l212{animation-name:k212}@keyframes k213{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l213{animation-name:k213}@keyframes k214{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l214{animation-name:k214}@keyframes k215{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l215{animation-name:k215}@keyframes k216{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l216{animation-name:k216}@keyframes k217{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l217{animation-name:k217}@keyframes k218{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l218{animation-name:k218}@keyframes k219{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l219{animation-name:k219}@keyframes k220{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l220{animation-name:k220}@keyframes k221{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l221{animation-name:k221}@keyframes k222{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l222{animation-name:k222}@keyframes k223{0%{opacity:0}80.37%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l223{animation-name:k223}@keyframes k224{0%{opacity:0}85.66%{opacity:1}86.5%{opacity:0}to{opacity:0}}#l224{animation-name:k224}@keyframes k225{0%{opacity:0}86.5%{opacity:1}89.11%{opacity:0}to{opacity:0}}#l225{animation-name:k225}@keyframes k226{0%{opacity:0}89.11%{opacity:1}89.38%{opacity:0}to{opacity:0}}#l226{animation-name:k226}@keyframes k227{0%{opacity:0}89.38%{opacity:1}89.6%{opacity:0}to{opacity:0}}#l227{animation-name:k227}@keyframes k228{0%{opacity:0}89.6%{opacity:1}89.82%{opacity:0}to{opacity:0}}#l228{animation-name:k228}@keyframes k229{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l229{animation-name:k229}@keyframes k230{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l230{animation-name:k230}@keyframes k231{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l231{animation-name:k231}@keyframes k232{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l232{animation-name:k232}@keyframes k233{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l233{animation-name:k233}@keyframes k234{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l234{animation-name:k234}@keyframes k235{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l235{animation-name:k235}@keyframes k236{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l236{animation-name:k236}@keyframes k237{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l237{animation-name:k237}@keyframes k238{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l238{animation-name:k238}@keyframes k239{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l239{animation-name:k239}@keyframes k240{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l240{animation-name:k240}@keyframes k241{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l241{animation-name:k241}@keyframes k242{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l242{animation-name:k242}@keyframes k243{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l243{animation-name:k243}@keyframes k244{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l244{animation-name:k244}@keyframes k245{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l245{animation-name:k245}@keyframes k246{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l246{animation-name:k246}@keyframes k247{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l247{animation-name:k247}@keyframes k248{0%{opacity:0}86.5%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l248{animation-name:k248}@keyframes k249{0%{opacity:0}89.82%{opacity:1}90.79%{opacity:0}to{opacity:0}}#l249{animation-name:k249}@keyframes k250{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l250{animation-name:k250}@keyframes k251{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l251{animation-name:k251}@keyframes k252{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l252{animation-name:k252}@keyframes k253{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l253{animation-name:k253}@keyframes k254{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l254{animation-name:k254}@keyframes k255{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l255{animation-name:k255}@keyframes k256{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l256{animation-name:k256}@keyframes k257{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l257{animation-name:k257}@keyframes k258{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l258{animation-name:k258}@keyframes k259{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l259{animation-name:k259}@keyframes k260{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l260{animation-name:k260}@keyframes k261{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l261{animation-name:k261}@keyframes k262{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l262{animation-name:k262}@keyframes k263{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l263{animation-name:k263}@keyframes k264{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l264{animation-name:k264}@keyframes k265{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l265{animation-name:k265}@keyframes k266{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l266{animation-name:k266}@keyframes k267{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l267{animation-name:k267}@keyframes k268{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l268{animation-name:k268}@keyframes k269{0%{opacity:0}90.79%{opacity:1}91.58%{opacity:0}to{opacity:0}}#l269{animation-name:k269}@keyframes k270{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l270{animation-name:k270}@keyframes k271{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l271{animation-name:k271}@keyframes k272{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l272{animation-name:k272}@keyframes k273{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l273{animation-name:k273}@keyframes k274{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l274{animation-name:k274}@keyframes k275{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l275{animation-name:k275}@keyframes k276{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l276{animation-name:k276}@keyframes k277{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l277{animation-name:k277}@keyframes k278{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l278{animation-name:k278}@keyframes k279{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l279{animation-name:k279}@keyframes k280{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l280{animation-name:k280}@keyframes k281{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l281{animation-name:k281}@keyframes k282{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l282{animation-name:k282}@keyframes k283{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l283{animation-name:k283}@keyframes k284{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l284{animation-name:k284}@keyframes k285{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l285{animation-name:k285}@keyframes k286{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l286{animation-name:k286}@keyframes k287{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l287{animation-name:k287}@keyframes k288{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l288{animation-name:k288}@keyframes k289{0%{opacity:0}91.58%{opacity:1}to{opacity:1}}#l289{animation-name:k289}
 @media (prefers-reduced-motion:reduce){text{animation:none!important}.f{opacity:1}}</style>
 <rect width="744" height="516" rx="10" fill="#161b26"/><circle cx="22" cy="20" r="6" fill="#ff5f57"/><circle cx="42" cy="20" r="6" fill="#febc2e"/><circle cx="62" cy="20" r="6" fill="#28c840"/>
-<text id="l0" x="18" y="66" textLength="8.4">$</text>
-<text id="l1" x="18" y="66" class="c" textLength="33.7">$ ag</text>
-<text id="l2" x="18" y="66" class="c" textLength="50.6">$ agen</text>
-<text id="l3" x="18" y="66" class="c" textLength="67.4">$ agentc</text>
-<text id="l4" x="18" y="66" class="c" textLength="84.3">$ agentcru</text>
-<text id="l5" x="18" y="66" class="c" textLength="92.7">$ agentcrux</text>
-<text id="l6" x="18" y="66" class="c" textLength="118.0">$ agentcrux ne</text>
-<text id="l7" x="18" y="66" class="c" textLength="126.4">$ agentcrux new</text>
-<text id="l8" x="18" y="66" class="c" textLength="151.7">$ agentcrux new su</text>
-<text id="l9" x="18" y="66" class="c" textLength="168.6">$ agentcrux new supp</text>
-<text id="l10" x="18" y="66" class="c" textLength="185.5">$ agentcrux new suppor</text>
-<text id="l11" x="18" y="256" textLength="8.4">$</text>
-<text id="l12" x="18" y="256" class="c" textLength="33.7">$ cd</text>
-<text id="l13" x="18" y="256" class="c" textLength="59.0">$ cd su</text>
-<text id="l14" x="18" y="256" class="c" textLength="75.9">$ cd supp</text>
-<text id="l15" x="18" y="256" class="c" textLength="92.7">$ cd suppor</text>
-<text id="l16" x="18" y="275" textLength="8.4">$</text>
-<text id="l17" x="18" y="275" class="c" textLength="33.7">$ na</text>
-<text id="l18" x="18" y="275" class="c" textLength="50.6">$ nano</text>
-<text id="l19" x="18" y="275" class="c" textLength="75.9">$ nano ag</text>
-<text id="l20" x="18" y="275" class="c" textLength="92.7">$ nano agen</text>
-<text id="l21" x="18" y="275" class="c" textLength="109.6">$ nano agentc</text>
-<text id="l22" x="18" y="275" class="c" textLength="126.4">$ nano agentcru</text>
-<text id="l23" x="18" y="275" class="c" textLength="143.3">$ nano agentcrux.</text>
-<text id="l24" x="18" y="275" class="c" textLength="160.2">$ nano agentcrux.to</text>
-<text id="l25" x="18" y="66" class="c" textLength="193.9">$ agentcrux new support</text>
-<text id="l26" x="18" y="85" textLength="539.5">Made support/ with agentcrux.toml, tools.py and tests.toml. Now:</text>
-<text id="l27" x="18" y="123" textLength="101.2">  cd support</text>
-<text id="l28" x="18" y="142" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
-<text id="l29" x="18" y="161" textLength="25.3">it.</text>
-<text id="l30" x="18" y="180" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
-<text id="l31" x="18" y="218" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
-<text id="l32" x="18" y="237" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
-<text id="l33" x="18" y="256" class="c" textLength="101.2">$ cd support</text>
-<text id="l34" x="18" y="275" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="c35" x="18.0" y="104" class="u">█</text>
-<text id="l35" x="18" y="104" textLength="134.9">name = &quot;support&quot;</text>
-<text id="l36" x="18" y="123" textLength="640.7">model = &quot;demo&quot;            # one of the [models] below: demo, claude or local</text>
-<text id="c37" x="18.0" y="123" class="u">█</text>
-<text id="l37" x="18" y="123" textLength="640.7">model = &quot;demo&quot;            # one of the [models] below: demo, claude or local</text>
-<text id="l38" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c39" x="18.0" y="142" class="u">█</text>
-<text id="l39" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c40" x="34.9" y="142" class="u">█</text>
-<text id="l40" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c41" x="51.7" y="142" class="u">█</text>
-<text id="l41" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c42" x="68.6" y="142" class="u">█</text>
-<text id="l42" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c43" x="93.9" y="142" class="u">█</text>
-<text id="l43" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c44" x="110.7" y="142" class="u">█</text>
-<text id="l44" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c45" x="127.6" y="142" class="u">█</text>
-<text id="l45" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="l46" x="18" y="66" class="d" textLength="488.9">  UW PICO 5.09                        File: agentcrux.toml</text>
-<text id="c47" x="144.4" y="142" class="u">█</text>
-<text id="l47" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
-<text id="c48" x="136.0" y="142" class="u">█</text>
-<text id="l48" x="18" y="142" class="q" textLength="590.1">max_cost = 0.5           # ask me before a task costs more, in dollars</text>
-<text id="c49" x="127.6" y="142" class="u">█</text>
-<text id="l49" x="18" y="142" class="q" textLength="581.7">max_cost = 0.           # ask me before a task costs more, in dollars</text>
-<text id="c50" x="136.0" y="142" class="u">█</text>
-<text id="l50" x="18" y="142" class="q" textLength="590.1">max_cost = 0.2           # ask me before a task costs more, in dollars</text>
+<text id="l0" x="18" y="256" textLength="8.4">$</text>
+<text id="l1" x="18" y="256" class="c" textLength="33.7">$ cd</text>
+<text id="l2" x="18" y="256" class="c" textLength="59.0">$ cd su</text>
+<text id="l3" x="18" y="256" class="c" textLength="75.9">$ cd supp</text>
+<text id="l4" x="18" y="256" class="c" textLength="92.7">$ cd suppor</text>
+<text id="l5" x="18" y="275" textLength="8.4">$</text>
+<text id="l6" x="18" y="275" class="c" textLength="33.7">$ na</text>
+<text id="l7" x="18" y="275" class="c" textLength="50.6">$ nano</text>
+<text id="l8" x="18" y="275" class="c" textLength="75.9">$ nano ag</text>
+<text id="l9" x="18" y="275" class="c" textLength="92.7">$ nano agen</text>
+<text id="l10" x="18" y="275" class="c" textLength="109.6">$ nano agentc</text>
+<text id="l11" x="18" y="275" class="c" textLength="126.4">$ nano agentcru</text>
+<text id="l12" x="18" y="275" class="c" textLength="143.3">$ nano agentcrux.</text>
+<text id="l13" x="18" y="275" class="c" textLength="160.2">$ nano agentcrux.to</text>
+<text id="l14" x="18" y="66" class="c" textLength="193.9">$ agentcrux new support</text>
+<text id="l15" x="18" y="85" textLength="539.5">Made support/ with agentcrux.toml, tools.py and tests.toml. Now:</text>
+<text id="l16" x="18" y="123" textLength="101.2">  cd support</text>
+<text id="l17" x="18" y="142" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
+<text id="l18" x="18" y="161" textLength="25.3">it.</text>
+<text id="l19" x="18" y="180" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
+<text id="l20" x="18" y="218" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
+<text id="l21" x="18" y="237" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
+<text id="l22" x="18" y="256" class="c" textLength="101.2">$ cd support</text>
+<text id="l23" x="18" y="275" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="c24" x="18.0" y="104" class="u">█</text>
+<text id="l24" x="18" y="104" textLength="134.9">name = &quot;support&quot;</text>
+<text id="l25" x="18" y="123" textLength="640.7">model = &quot;demo&quot;            # one of the [models] below: demo, claude or local</text>
+<text id="c26" x="18.0" y="123" class="u">█</text>
+<text id="l26" x="18" y="123" textLength="640.7">model = &quot;demo&quot;            # one of the [models] below: demo, claude or local</text>
+<text id="l27" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c28" x="18.0" y="142" class="u">█</text>
+<text id="l28" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c29" x="34.9" y="142" class="u">█</text>
+<text id="l29" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c30" x="51.7" y="142" class="u">█</text>
+<text id="l30" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c31" x="68.6" y="142" class="u">█</text>
+<text id="l31" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c32" x="93.9" y="142" class="u">█</text>
+<text id="l32" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c33" x="110.7" y="142" class="u">█</text>
+<text id="l33" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c34" x="127.6" y="142" class="u">█</text>
+<text id="l34" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="l35" x="18" y="66" class="d" textLength="488.9">  UW PICO 5.09                        File: agentcrux.toml</text>
+<text id="c36" x="144.4" y="142" class="u">█</text>
+<text id="l36" x="18" y="142" class="q" textLength="598.5">max_cost = 0.50           # ask me before a task costs more, in dollars</text>
+<text id="c37" x="136.0" y="142" class="u">█</text>
+<text id="l37" x="18" y="142" class="q" textLength="590.1">max_cost = 0.5           # ask me before a task costs more, in dollars</text>
+<text id="c38" x="127.6" y="142" class="u">█</text>
+<text id="l38" x="18" y="142" class="q" textLength="581.7">max_cost = 0.           # ask me before a task costs more, in dollars</text>
+<text id="c39" x="136.0" y="142" class="u">█</text>
+<text id="l39" x="18" y="142" class="q" textLength="590.1">max_cost = 0.2           # ask me before a task costs more, in dollars</text>
+<text id="c40" x="144.4" y="142" class="u">█</text>
+<text id="l40" x="18" y="142" class="q" textLength="598.5">max_cost = 0.20           # ask me before a task costs more, in dollars</text>
+<text id="l41" x="18" y="484" class="d" textLength="674.4">^G Get Help   ^O WriteOut   ^R Read File  ^Y Prev Pg    ^K Cut Text   ^C Cur Pos</text>
+<text id="l42" x="18" y="503" class="d" textLength="682.8">^X Exit       ^J Justify    ^W Where is   ^V Next Pg    ^U UnCut Text ^T To Spell</text>
+<text id="l43" x="18" y="66" class="d" textLength="691.3">  UW PICO 5.09                    File: agentcrux.toml                    Modified</text>
+<text id="l44" x="18" y="142" class="q" textLength="598.5">max_cost = 0.20           # ask me before a task costs more, in dollars</text>
+<text id="l45" x="18" y="465" textLength="295.1">File Name to write : agentcrux.toml</text>
+<text id="l46" x="18" y="484" class="d" textLength="219.2">^G Get Help   ^T  To Files</text>
+<text id="l47" x="18" y="503" class="d" textLength="219.2">^C Cancel     TAB Complete</text>
+<text id="l48" x="18" y="66" class="d" textLength="488.9">  UW PICO 5.09                        File: agentcrux.toml</text>
+<text id="l49" x="18" y="104" textLength="134.9">name = &quot;support&quot;</text>
+<text id="l50" x="18" y="123" textLength="640.7">model = &quot;demo&quot;            # one of the [models] below: demo, claude or local</text>
 <text id="c51" x="144.4" y="142" class="u">█</text>
 <text id="l51" x="18" y="142" class="q" textLength="598.5">max_cost = 0.20           # ask me before a task costs more, in dollars</text>
-<text id="l52" x="18" y="484" class="d" textLength="674.4">^G Get Help   ^O WriteOut   ^R Read File  ^Y Prev Pg    ^K Cut Text   ^C Cur Pos</text>
-<text id="l53" x="18" y="503" class="d" textLength="682.8">^X Exit       ^J Justify    ^W Where is   ^V Next Pg    ^U UnCut Text ^T To Spell</text>
-<text id="l54" x="18" y="66" class="d" textLength="691.3">  UW PICO 5.09                    File: agentcrux.toml                    Modified</text>
-<text id="l55" x="18" y="142" class="q" textLength="598.5">max_cost = 0.20           # ask me before a task costs more, in dollars</text>
-<text id="l56" x="18" y="465" textLength="295.1">File Name to write : agentcrux.toml</text>
-<text id="l57" x="18" y="484" class="d" textLength="219.2">^G Get Help   ^T  To Files</text>
-<text id="l58" x="18" y="503" class="d" textLength="219.2">^C Cancel     TAB Complete</text>
-<text id="l59" x="18" y="66" class="d" textLength="488.9">  UW PICO 5.09                        File: agentcrux.toml</text>
-<text id="l60" x="18" y="104" textLength="134.9">name = &quot;support&quot;</text>
-<text id="l61" x="18" y="123" textLength="640.7">model = &quot;demo&quot;            # one of the [models] below: demo, claude or local</text>
-<text id="c62" x="144.4" y="142" class="u">█</text>
-<text id="l62" x="18" y="142" class="q" textLength="598.5">max_cost = 0.20           # ask me before a task costs more, in dollars</text>
-<text id="l63" x="18" y="161" class="q" textLength="615.4">max_cost_per_day = 5.00   # and before everything together does, in a day</text>
-<text id="l64" x="18" y="199" textLength="134.9">[agents.support]</text>
-<text id="l65" x="18" y="218" textLength="354.1">about = &quot;Say what is wrong with an order.&quot;</text>
-<text id="l66" x="18" y="237" textLength="151.7">instructions = &quot;&quot;&quot;</text>
-<text id="l67" x="18" y="256" textLength="581.7">You help customers. First look up the order, and wait for the result.</text>
-<text id="l68" x="18" y="275" textLength="497.4">Then refund broken items: exactly the price that you found.</text>
-<text id="l69" x="18" y="294" textLength="25.3">&quot;&quot;&quot;</text>
-<text id="l70" x="18" y="313" textLength="488.9">tools = [&quot;find_order&quot;, &quot;refund&quot;]   # functions in tools.py</text>
-<text id="l71" x="18" y="332" class="q" textLength="413.1">approval = [&quot;refund&quot;]              # ask me first</text>
-<text id="l72" x="18" y="370" textLength="708.1">[models.demo]             # not a real model: whatever you say, it goes through the$</text>
-<text id="l73" x="18" y="389" textLength="143.3">provider = &quot;mock&quot;</text>
-<text id="l74" x="18" y="408" textLength="278.2">pricing = {input = 0, output = 0}</text>
-<text id="l75" x="18" y="427" textLength="143.3">extra.replies = [</text>
-<text id="l76" x="18" y="446" textLength="438.4">    {tool = &quot;find_order&quot;, arguments = {order = 42}},</text>
-<text id="l77" x="18" y="465" class="d" textLength="429.9">                                 [ Wrote 33 lines ]</text>
-<text id="l78" x="18" y="484" class="d" textLength="674.4">^G Get Help   ^O WriteOut   ^R Read File  ^Y Prev Pg    ^K Cut Text   ^C Cur Pos</text>
-<text id="l79" x="18" y="503" class="d" textLength="682.8">^X Exit       ^J Justify    ^W Where is   ^V Next Pg    ^U UnCut Text ^T To Spell</text>
-<text id="l80" x="18" y="294" textLength="8.4">$</text>
-<text id="l81" x="18" y="294" class="c" textLength="33.7">$ ag</text>
-<text id="l82" x="18" y="294" class="c" textLength="50.6">$ agen</text>
-<text id="l83" x="18" y="294" class="c" textLength="67.4">$ agentc</text>
-<text id="l84" x="18" y="294" class="c" textLength="84.3">$ agentcru</text>
-<text id="l85" x="18" y="294" class="c" textLength="92.7">$ agentcrux</text>
-<text id="l86" x="18" y="294" class="c" textLength="118.0">$ agentcrux ru</text>
-<text id="l87" x="18" y="370" textLength="33.7">You:</text>
-<text id="l88" x="18" y="370" textLength="59.0">You: Or</text>
-<text id="l89" x="18" y="370" textLength="75.9">You: Orde</text>
-<text id="l90" x="18" y="370" textLength="84.3">You: Order</text>
-<text id="l91" x="18" y="370" textLength="109.6">You: Order 42</text>
-<text id="l92" x="18" y="370" textLength="134.9">You: Order 42 ar</text>
-<text id="l93" x="18" y="370" textLength="151.7">You: Order 42 arri</text>
-<text id="l94" x="18" y="370" textLength="168.6">You: Order 42 arrive</text>
-<text id="l95" x="18" y="370" textLength="177.0">You: Order 42 arrived</text>
-<text id="l96" x="18" y="370" textLength="202.3">You: Order 42 arrived br</text>
-<text id="l97" x="18" y="370" textLength="219.2">You: Order 42 arrived brok</text>
-<text id="l98" x="18" y="370" textLength="236.0">You: Order 42 arrived broken</text>
-<text id="l99" x="18" y="370" textLength="244.5">You: Order 42 arrived broken.</text>
-<text id="l100" x="18" y="370" textLength="269.8">You: Order 42 arrived broken. Pl</text>
-<text id="l101" x="18" y="370" textLength="286.6">You: Order 42 arrived broken. Plea</text>
-<text id="l102" x="18" y="370" textLength="303.5">You: Order 42 arrived broken. Please</text>
-<text id="l103" x="18" y="370" textLength="328.8">You: Order 42 arrived broken. Please re</text>
-<text id="l104" x="18" y="370" textLength="345.6">You: Order 42 arrived broken. Please refu</text>
-<text id="l105" x="18" y="370" textLength="362.5">You: Order 42 arrived broken. Please refund</text>
-<text id="l106" x="18" y="370" textLength="387.8">You: Order 42 arrived broken. Please refund it</text>
-<text id="l107" x="18" y="484" class="q" textLength="244.5">Run it? [y]es, [n]o, [l]ater:</text>
-<text id="l108" x="18" y="66" class="c" textLength="193.9">$ agentcrux new support</text>
-<text id="l109" x="18" y="85" textLength="539.5">Made support/ with agentcrux.toml, tools.py and tests.toml. Now:</text>
-<text id="l110" x="18" y="123" textLength="101.2">  cd support</text>
-<text id="l111" x="18" y="142" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
-<text id="l112" x="18" y="161" textLength="25.3">it.</text>
-<text id="l113" x="18" y="180" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
-<text id="l114" x="18" y="218" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
-<text id="l115" x="18" y="237" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
-<text id="l116" x="18" y="256" class="c" textLength="101.2">$ cd support</text>
-<text id="l117" x="18" y="275" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l118" x="18" y="294" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l119" x="18" y="313" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l120" x="18" y="332" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l121" x="18" y="370" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l122" x="18" y="389" class="d" textLength="101.2">[find_order]</text>
-<text id="l123" x="18" y="427" textLength="236.0">support wants to run refund:</text>
-<text id="l124" x="18" y="446" textLength="92.7">  order: 42</text>
-<text id="l125" x="18" y="465" textLength="118.0">  amount: 19.9</text>
-<text id="l126" x="18" y="484" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l127" x="18" y="85" textLength="101.2">  cd support</text>
-<text id="l128" x="18" y="104" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
-<text id="l129" x="18" y="123" textLength="25.3">it.</text>
-<text id="l130" x="18" y="142" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
-<text id="l131" x="18" y="180" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
-<text id="l132" x="18" y="199" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
-<text id="l133" x="18" y="218" class="c" textLength="101.2">$ cd support</text>
-<text id="l134" x="18" y="237" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l135" x="18" y="256" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l136" x="18" y="275" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l137" x="18" y="294" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l138" x="18" y="332" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l139" x="18" y="351" class="d" textLength="101.2">[find_order]</text>
-<text id="l140" x="18" y="389" textLength="236.0">support wants to run refund:</text>
-<text id="l141" x="18" y="408" textLength="92.7">  order: 42</text>
-<text id="l142" x="18" y="427" textLength="118.0">  amount: 19.9</text>
-<text id="l143" x="18" y="446" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l144" x="18" y="465" class="d" textLength="67.4">[refund]</text>
-<text id="l145" x="18" y="484" textLength="75.9">Paying...</text>
-<text id="l146" x="18" y="503" textLength="8.4">$</text>
-<text id="l147" x="18" y="503" class="c" textLength="33.7">$ ag</text>
-<text id="l148" x="18" y="503" class="c" textLength="50.6">$ agen</text>
-<text id="l149" x="18" y="503" class="c" textLength="67.4">$ agentc</text>
-<text id="l150" x="18" y="503" class="c" textLength="84.3">$ agentcru</text>
-<text id="l151" x="18" y="503" class="c" textLength="92.7">$ agentcrux</text>
-<text id="l152" x="18" y="503" class="c" textLength="118.0">$ agentcrux ru</text>
-<text id="l153" x="18" y="66" textLength="101.2">  cd support</text>
-<text id="l154" x="18" y="85" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
-<text id="l155" x="18" y="104" textLength="25.3">it.</text>
-<text id="l156" x="18" y="123" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
-<text id="l157" x="18" y="161" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
-<text id="l158" x="18" y="180" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
-<text id="l159" x="18" y="199" class="c" textLength="101.2">$ cd support</text>
-<text id="l160" x="18" y="218" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l161" x="18" y="237" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l162" x="18" y="256" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l163" x="18" y="275" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l164" x="18" y="313" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l165" x="18" y="332" class="d" textLength="101.2">[find_order]</text>
-<text id="l166" x="18" y="370" textLength="236.0">support wants to run refund:</text>
-<text id="l167" x="18" y="389" textLength="92.7">  order: 42</text>
-<text id="l168" x="18" y="408" textLength="118.0">  amount: 19.9</text>
-<text id="l169" x="18" y="427" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l170" x="18" y="446" class="d" textLength="67.4">[refund]</text>
-<text id="l171" x="18" y="465" textLength="75.9">Paying...</text>
-<text id="l172" x="18" y="484" class="k" textLength="75.9">Killed: 9</text>
-<text id="l173" x="18" y="503" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l174" x="18" y="66" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
-<text id="l175" x="18" y="85" textLength="25.3">it.</text>
-<text id="l176" x="18" y="104" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
-<text id="l177" x="18" y="142" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
-<text id="l178" x="18" y="161" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
-<text id="l179" x="18" y="180" class="c" textLength="101.2">$ cd support</text>
-<text id="l180" x="18" y="199" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l181" x="18" y="218" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l182" x="18" y="237" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l183" x="18" y="256" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l184" x="18" y="294" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l185" x="18" y="313" class="d" textLength="101.2">[find_order]</text>
-<text id="l186" x="18" y="351" textLength="236.0">support wants to run refund:</text>
-<text id="l187" x="18" y="370" textLength="92.7">  order: 42</text>
-<text id="l188" x="18" y="389" textLength="118.0">  amount: 19.9</text>
-<text id="l189" x="18" y="408" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l190" x="18" y="427" class="d" textLength="67.4">[refund]</text>
-<text id="l191" x="18" y="446" textLength="75.9">Paying...</text>
-<text id="l192" x="18" y="465" class="k" textLength="75.9">Killed: 9</text>
-<text id="l193" x="18" y="484" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l194" x="18" y="66" textLength="25.3">it.</text>
-<text id="l195" x="18" y="85" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
-<text id="l196" x="18" y="123" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
-<text id="l197" x="18" y="142" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
-<text id="l198" x="18" y="161" class="c" textLength="101.2">$ cd support</text>
-<text id="l199" x="18" y="180" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l200" x="18" y="199" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l201" x="18" y="218" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l202" x="18" y="237" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l203" x="18" y="275" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l204" x="18" y="294" class="d" textLength="101.2">[find_order]</text>
-<text id="l205" x="18" y="332" textLength="236.0">support wants to run refund:</text>
-<text id="l206" x="18" y="351" textLength="92.7">  order: 42</text>
-<text id="l207" x="18" y="370" textLength="118.0">  amount: 19.9</text>
-<text id="l208" x="18" y="389" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l209" x="18" y="408" class="d" textLength="67.4">[refund]</text>
-<text id="l210" x="18" y="427" textLength="75.9">Paying...</text>
-<text id="l211" x="18" y="446" class="k" textLength="75.9">Killed: 9</text>
-<text id="l212" x="18" y="465" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l213" x="18" y="484" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
-<text id="l214" x="18" y="503" class="q" textLength="455.2">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater:</text>
-<text id="l215" x="18" y="66" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
-<text id="l216" x="18" y="85" class="c" textLength="101.2">$ cd support</text>
-<text id="l217" x="18" y="104" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l218" x="18" y="123" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l219" x="18" y="142" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l220" x="18" y="161" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l221" x="18" y="199" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l222" x="18" y="218" class="d" textLength="101.2">[find_order]</text>
-<text id="l223" x="18" y="256" textLength="236.0">support wants to run refund:</text>
-<text id="l224" x="18" y="275" textLength="92.7">  order: 42</text>
-<text id="l225" x="18" y="294" textLength="118.0">  amount: 19.9</text>
-<text id="l226" x="18" y="313" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l227" x="18" y="332" class="d" textLength="67.4">[refund]</text>
-<text id="l228" x="18" y="351" textLength="75.9">Paying...</text>
-<text id="l229" x="18" y="370" class="k" textLength="75.9">Killed: 9</text>
-<text id="l230" x="18" y="389" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l231" x="18" y="408" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
-<text id="l232" x="18" y="446" class="q" textLength="413.1">refund was interrupted, and may have run already:</text>
-<text id="l233" x="18" y="465" textLength="92.7">  order: 42</text>
-<text id="l234" x="18" y="484" textLength="118.0">  amount: 19.9</text>
-<text id="l235" x="18" y="503" class="q" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
-<text id="l236" x="18" y="503" class="q" textLength="168.6">What was the result?</text>
-<text id="l237" x="18" y="503" class="q" textLength="193.9">What was the result? Re</text>
-<text id="l238" x="18" y="503" class="q" textLength="210.8">What was the result? Refu</text>
-<text id="l239" x="18" y="503" class="q" textLength="227.6">What was the result? Refund</text>
-<text id="l240" x="18" y="66" class="c" textLength="101.2">$ cd support</text>
-<text id="l241" x="18" y="85" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l242" x="18" y="104" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l243" x="18" y="123" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l244" x="18" y="142" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l245" x="18" y="180" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l246" x="18" y="199" class="d" textLength="101.2">[find_order]</text>
-<text id="l247" x="18" y="237" textLength="236.0">support wants to run refund:</text>
-<text id="l248" x="18" y="256" textLength="92.7">  order: 42</text>
-<text id="l249" x="18" y="275" textLength="118.0">  amount: 19.9</text>
-<text id="l250" x="18" y="294" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l251" x="18" y="313" class="d" textLength="67.4">[refund]</text>
-<text id="l252" x="18" y="332" textLength="75.9">Paying...</text>
-<text id="l253" x="18" y="351" class="k" textLength="75.9">Killed: 9</text>
-<text id="l254" x="18" y="370" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l255" x="18" y="389" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
-<text id="l256" x="18" y="427" class="q" textLength="413.1">refund was interrupted, and may have run already:</text>
-<text id="l257" x="18" y="446" textLength="92.7">  order: 42</text>
-<text id="l258" x="18" y="465" textLength="118.0">  amount: 19.9</text>
-<text id="l259" x="18" y="484" class="q" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
-<text id="l260" x="18" y="503" class="q" textLength="244.5">What was the result? Refunded</text>
-<text id="l261" x="18" y="66" class="c" textLength="177.0">$ nano agentcrux.toml</text>
-<text id="l262" x="18" y="85" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l263" x="18" y="104" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l264" x="18" y="123" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l265" x="18" y="161" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l266" x="18" y="180" class="d" textLength="101.2">[find_order]</text>
-<text id="l267" x="18" y="218" textLength="236.0">support wants to run refund:</text>
-<text id="l268" x="18" y="237" textLength="92.7">  order: 42</text>
-<text id="l269" x="18" y="256" textLength="118.0">  amount: 19.9</text>
-<text id="l270" x="18" y="275" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l271" x="18" y="294" class="d" textLength="67.4">[refund]</text>
-<text id="l272" x="18" y="313" textLength="75.9">Paying...</text>
-<text id="l273" x="18" y="332" class="k" textLength="75.9">Killed: 9</text>
-<text id="l274" x="18" y="351" class="c" textLength="126.4">$ agentcrux run</text>
-<text id="l275" x="18" y="370" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
-<text id="l276" x="18" y="408" class="q" textLength="413.1">refund was interrupted, and may have run already:</text>
-<text id="l277" x="18" y="427" textLength="92.7">  order: 42</text>
-<text id="l278" x="18" y="446" textLength="118.0">  amount: 19.9</text>
-<text id="l279" x="18" y="465" class="q" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
-<text id="l280" x="18" y="484" class="q" textLength="244.5">What was the result? Refunded</text>
-<text id="l281" x="18" y="66" class="f" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
-<text id="l282" x="18" y="85" class="d f" textLength="101.2">[find_order]</text>
-<text id="l283" x="18" y="123" class="f" textLength="236.0">support wants to run refund:</text>
-<text id="l284" x="18" y="142" class="f" textLength="92.7">  order: 42</text>
-<text id="l285" x="18" y="161" class="f" textLength="118.0">  amount: 19.9</text>
-<text id="l286" x="18" y="180" class="q f" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
-<text id="l287" x="18" y="218" class="f" textLength="75.9">Paying...</text>
-<text id="l288" x="18" y="237" class="k f" textLength="75.9">Killed: 9</text>
-<text id="l289" x="18" y="256" class="c f" textLength="126.4">$ agentcrux run</text>
-<text id="l290" x="18" y="275" class="f" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
-<text id="l291" x="18" y="199" class="d f" textLength="67.4">[refund]</text>
-<text id="l292" x="18" y="313" class="q f" textLength="413.1">refund was interrupted, and may have run already:</text>
-<text id="l293" x="18" y="332" class="f" textLength="92.7">  order: 42</text>
-<text id="l294" x="18" y="370" class="q f" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
-<text id="l295" x="18" y="389" class="q f" textLength="244.5">What was the result? Refunded</text>
-<text id="l296" x="18" y="427" class="f" textLength="699.7">support: That was the demo. Change `model` in agentcrux.toml to talk to a real one.</text>
-<text id="l297" x="18" y="446" class="f" textLength="345.6">support: Say what is wrong with an order.</text>
-<text id="l298" x="18" y="503" class="f" textLength="33.7">You:</text>
-<text id="l299" x="18" y="465" class="f" textLength="177.0">Press Ctrl-C to stop.</text>
-<text id="l300" x="18" y="351" class="f" textLength="118.0">  amount: 19.9</text>
+<text id="l52" x="18" y="161" class="q" textLength="615.4">max_cost_per_day = 5.00   # and before everything together does, in a day</text>
+<text id="l53" x="18" y="199" textLength="134.9">[agents.support]</text>
+<text id="l54" x="18" y="218" textLength="354.1">about = &quot;Say what is wrong with an order.&quot;</text>
+<text id="l55" x="18" y="237" textLength="151.7">instructions = &quot;&quot;&quot;</text>
+<text id="l56" x="18" y="256" textLength="581.7">You help customers. First look up the order, and wait for the result.</text>
+<text id="l57" x="18" y="275" textLength="497.4">Then refund broken items: exactly the price that you found.</text>
+<text id="l58" x="18" y="294" textLength="25.3">&quot;&quot;&quot;</text>
+<text id="l59" x="18" y="313" textLength="488.9">tools = [&quot;find_order&quot;, &quot;refund&quot;]   # functions in tools.py</text>
+<text id="l60" x="18" y="332" class="q" textLength="413.1">approval = [&quot;refund&quot;]              # ask me first</text>
+<text id="l61" x="18" y="370" textLength="708.1">[models.demo]             # not a real model: whatever you say, it goes through the$</text>
+<text id="l62" x="18" y="389" textLength="143.3">provider = &quot;mock&quot;</text>
+<text id="l63" x="18" y="408" textLength="278.2">pricing = {input = 0, output = 0}</text>
+<text id="l64" x="18" y="427" textLength="143.3">extra.replies = [</text>
+<text id="l65" x="18" y="446" textLength="438.4">    {tool = &quot;find_order&quot;, arguments = {order = 42}},</text>
+<text id="l66" x="18" y="465" class="d" textLength="429.9">                                 [ Wrote 33 lines ]</text>
+<text id="l67" x="18" y="484" class="d" textLength="674.4">^G Get Help   ^O WriteOut   ^R Read File  ^Y Prev Pg    ^K Cut Text   ^C Cur Pos</text>
+<text id="l68" x="18" y="503" class="d" textLength="682.8">^X Exit       ^J Justify    ^W Where is   ^V Next Pg    ^U UnCut Text ^T To Spell</text>
+<text id="l69" x="18" y="294" textLength="8.4">$</text>
+<text id="l70" x="18" y="294" class="c" textLength="33.7">$ ag</text>
+<text id="l71" x="18" y="294" class="c" textLength="50.6">$ agen</text>
+<text id="l72" x="18" y="294" class="c" textLength="67.4">$ agentc</text>
+<text id="l73" x="18" y="294" class="c" textLength="84.3">$ agentcru</text>
+<text id="l74" x="18" y="294" class="c" textLength="92.7">$ agentcrux</text>
+<text id="l75" x="18" y="294" class="c" textLength="118.0">$ agentcrux ru</text>
+<text id="l76" x="18" y="370" textLength="33.7">You:</text>
+<text id="l77" x="18" y="370" textLength="59.0">You: Or</text>
+<text id="l78" x="18" y="370" textLength="75.9">You: Orde</text>
+<text id="l79" x="18" y="370" textLength="84.3">You: Order</text>
+<text id="l80" x="18" y="370" textLength="109.6">You: Order 42</text>
+<text id="l81" x="18" y="370" textLength="134.9">You: Order 42 ar</text>
+<text id="l82" x="18" y="370" textLength="151.7">You: Order 42 arri</text>
+<text id="l83" x="18" y="370" textLength="168.6">You: Order 42 arrive</text>
+<text id="l84" x="18" y="370" textLength="177.0">You: Order 42 arrived</text>
+<text id="l85" x="18" y="370" textLength="202.3">You: Order 42 arrived br</text>
+<text id="l86" x="18" y="370" textLength="219.2">You: Order 42 arrived brok</text>
+<text id="l87" x="18" y="370" textLength="236.0">You: Order 42 arrived broken</text>
+<text id="l88" x="18" y="370" textLength="244.5">You: Order 42 arrived broken.</text>
+<text id="l89" x="18" y="370" textLength="269.8">You: Order 42 arrived broken. Pl</text>
+<text id="l90" x="18" y="370" textLength="286.6">You: Order 42 arrived broken. Plea</text>
+<text id="l91" x="18" y="370" textLength="303.5">You: Order 42 arrived broken. Please</text>
+<text id="l92" x="18" y="370" textLength="328.8">You: Order 42 arrived broken. Please re</text>
+<text id="l93" x="18" y="370" textLength="345.6">You: Order 42 arrived broken. Please refu</text>
+<text id="l94" x="18" y="370" textLength="362.5">You: Order 42 arrived broken. Please refund</text>
+<text id="l95" x="18" y="370" textLength="387.8">You: Order 42 arrived broken. Please refund it</text>
+<text id="l96" x="18" y="484" class="q" textLength="244.5">Run it? [y]es, [n]o, [l]ater:</text>
+<text id="l97" x="18" y="66" class="c" textLength="193.9">$ agentcrux new support</text>
+<text id="l98" x="18" y="85" textLength="539.5">Made support/ with agentcrux.toml, tools.py and tests.toml. Now:</text>
+<text id="l99" x="18" y="123" textLength="101.2">  cd support</text>
+<text id="l100" x="18" y="142" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
+<text id="l101" x="18" y="161" textLength="25.3">it.</text>
+<text id="l102" x="18" y="180" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
+<text id="l103" x="18" y="218" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
+<text id="l104" x="18" y="237" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
+<text id="l105" x="18" y="256" class="c" textLength="101.2">$ cd support</text>
+<text id="l106" x="18" y="275" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l107" x="18" y="294" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l108" x="18" y="313" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l109" x="18" y="332" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l110" x="18" y="370" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l111" x="18" y="389" class="d" textLength="101.2">[find_order]</text>
+<text id="l112" x="18" y="427" textLength="236.0">support wants to run refund:</text>
+<text id="l113" x="18" y="446" textLength="92.7">  order: 42</text>
+<text id="l114" x="18" y="465" textLength="118.0">  amount: 19.9</text>
+<text id="l115" x="18" y="484" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l116" x="18" y="85" textLength="101.2">  cd support</text>
+<text id="l117" x="18" y="104" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
+<text id="l118" x="18" y="123" textLength="25.3">it.</text>
+<text id="l119" x="18" y="142" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
+<text id="l120" x="18" y="180" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
+<text id="l121" x="18" y="199" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
+<text id="l122" x="18" y="218" class="c" textLength="101.2">$ cd support</text>
+<text id="l123" x="18" y="237" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l124" x="18" y="256" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l125" x="18" y="275" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l126" x="18" y="294" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l127" x="18" y="332" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l128" x="18" y="351" class="d" textLength="101.2">[find_order]</text>
+<text id="l129" x="18" y="389" textLength="236.0">support wants to run refund:</text>
+<text id="l130" x="18" y="408" textLength="92.7">  order: 42</text>
+<text id="l131" x="18" y="427" textLength="118.0">  amount: 19.9</text>
+<text id="l132" x="18" y="446" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l133" x="18" y="465" class="d" textLength="67.4">[refund]</text>
+<text id="l134" x="18" y="484" textLength="75.9">Paying...</text>
+<text id="l135" x="18" y="503" textLength="8.4">$</text>
+<text id="l136" x="18" y="503" class="c" textLength="33.7">$ ag</text>
+<text id="l137" x="18" y="503" class="c" textLength="50.6">$ agen</text>
+<text id="l138" x="18" y="503" class="c" textLength="67.4">$ agentc</text>
+<text id="l139" x="18" y="503" class="c" textLength="84.3">$ agentcru</text>
+<text id="l140" x="18" y="503" class="c" textLength="92.7">$ agentcrux</text>
+<text id="l141" x="18" y="503" class="c" textLength="118.0">$ agentcrux ru</text>
+<text id="l142" x="18" y="66" textLength="101.2">  cd support</text>
+<text id="l143" x="18" y="85" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
+<text id="l144" x="18" y="104" textLength="25.3">it.</text>
+<text id="l145" x="18" y="123" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
+<text id="l146" x="18" y="161" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
+<text id="l147" x="18" y="180" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
+<text id="l148" x="18" y="199" class="c" textLength="101.2">$ cd support</text>
+<text id="l149" x="18" y="218" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l150" x="18" y="237" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l151" x="18" y="256" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l152" x="18" y="275" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l153" x="18" y="313" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l154" x="18" y="332" class="d" textLength="101.2">[find_order]</text>
+<text id="l155" x="18" y="370" textLength="236.0">support wants to run refund:</text>
+<text id="l156" x="18" y="389" textLength="92.7">  order: 42</text>
+<text id="l157" x="18" y="408" textLength="118.0">  amount: 19.9</text>
+<text id="l158" x="18" y="427" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l159" x="18" y="446" class="d" textLength="67.4">[refund]</text>
+<text id="l160" x="18" y="465" textLength="75.9">Paying...</text>
+<text id="l161" x="18" y="484" class="k" textLength="75.9">Killed: 9</text>
+<text id="l162" x="18" y="503" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l163" x="18" y="66" textLength="699.7">  agentcrux run     talk to it, for example: Order 42 arrived broken. Please refund</text>
+<text id="l164" x="18" y="85" textLength="25.3">it.</text>
+<text id="l165" x="18" y="104" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
+<text id="l166" x="18" y="142" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
+<text id="l167" x="18" y="161" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
+<text id="l168" x="18" y="180" class="c" textLength="101.2">$ cd support</text>
+<text id="l169" x="18" y="199" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l170" x="18" y="218" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l171" x="18" y="237" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l172" x="18" y="256" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l173" x="18" y="294" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l174" x="18" y="313" class="d" textLength="101.2">[find_order]</text>
+<text id="l175" x="18" y="351" textLength="236.0">support wants to run refund:</text>
+<text id="l176" x="18" y="370" textLength="92.7">  order: 42</text>
+<text id="l177" x="18" y="389" textLength="118.0">  amount: 19.9</text>
+<text id="l178" x="18" y="408" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l179" x="18" y="427" class="d" textLength="67.4">[refund]</text>
+<text id="l180" x="18" y="446" textLength="75.9">Paying...</text>
+<text id="l181" x="18" y="465" class="k" textLength="75.9">Killed: 9</text>
+<text id="l182" x="18" y="484" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l183" x="18" y="66" textLength="25.3">it.</text>
+<text id="l184" x="18" y="85" textLength="472.1">  agentcrux test    check it, without refunding anything</text>
+<text id="l185" x="18" y="123" textLength="708.1">It only pretends to have a model, so it needs no key and costs nothing. For a real o</text>
+<text id="l186" x="18" y="142" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
+<text id="l187" x="18" y="161" class="c" textLength="101.2">$ cd support</text>
+<text id="l188" x="18" y="180" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l189" x="18" y="199" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l190" x="18" y="218" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l191" x="18" y="237" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l192" x="18" y="275" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l193" x="18" y="294" class="d" textLength="101.2">[find_order]</text>
+<text id="l194" x="18" y="332" textLength="236.0">support wants to run refund:</text>
+<text id="l195" x="18" y="351" textLength="92.7">  order: 42</text>
+<text id="l196" x="18" y="370" textLength="118.0">  amount: 19.9</text>
+<text id="l197" x="18" y="389" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l198" x="18" y="408" class="d" textLength="67.4">[refund]</text>
+<text id="l199" x="18" y="427" textLength="75.9">Paying...</text>
+<text id="l200" x="18" y="446" class="k" textLength="75.9">Killed: 9</text>
+<text id="l201" x="18" y="465" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l202" x="18" y="484" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
+<text id="l203" x="18" y="503" class="q" textLength="455.2">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater:</text>
+<text id="l204" x="18" y="66" textLength="311.9">ne, change `model` in agentcrux.toml.</text>
+<text id="l205" x="18" y="85" class="c" textLength="101.2">$ cd support</text>
+<text id="l206" x="18" y="104" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l207" x="18" y="123" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l208" x="18" y="142" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l209" x="18" y="161" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l210" x="18" y="199" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l211" x="18" y="218" class="d" textLength="101.2">[find_order]</text>
+<text id="l212" x="18" y="256" textLength="236.0">support wants to run refund:</text>
+<text id="l213" x="18" y="275" textLength="92.7">  order: 42</text>
+<text id="l214" x="18" y="294" textLength="118.0">  amount: 19.9</text>
+<text id="l215" x="18" y="313" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l216" x="18" y="332" class="d" textLength="67.4">[refund]</text>
+<text id="l217" x="18" y="351" textLength="75.9">Paying...</text>
+<text id="l218" x="18" y="370" class="k" textLength="75.9">Killed: 9</text>
+<text id="l219" x="18" y="389" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l220" x="18" y="408" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
+<text id="l221" x="18" y="446" class="q" textLength="413.1">refund was interrupted, and may have run already:</text>
+<text id="l222" x="18" y="465" textLength="92.7">  order: 42</text>
+<text id="l223" x="18" y="484" textLength="118.0">  amount: 19.9</text>
+<text id="l224" x="18" y="503" class="q" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
+<text id="l225" x="18" y="503" class="q" textLength="168.6">What was the result?</text>
+<text id="l226" x="18" y="503" class="q" textLength="193.9">What was the result? Re</text>
+<text id="l227" x="18" y="503" class="q" textLength="210.8">What was the result? Refu</text>
+<text id="l228" x="18" y="503" class="q" textLength="227.6">What was the result? Refund</text>
+<text id="l229" x="18" y="66" class="c" textLength="101.2">$ cd support</text>
+<text id="l230" x="18" y="85" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l231" x="18" y="104" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l232" x="18" y="123" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l233" x="18" y="142" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l234" x="18" y="180" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l235" x="18" y="199" class="d" textLength="101.2">[find_order]</text>
+<text id="l236" x="18" y="237" textLength="236.0">support wants to run refund:</text>
+<text id="l237" x="18" y="256" textLength="92.7">  order: 42</text>
+<text id="l238" x="18" y="275" textLength="118.0">  amount: 19.9</text>
+<text id="l239" x="18" y="294" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l240" x="18" y="313" class="d" textLength="67.4">[refund]</text>
+<text id="l241" x="18" y="332" textLength="75.9">Paying...</text>
+<text id="l242" x="18" y="351" class="k" textLength="75.9">Killed: 9</text>
+<text id="l243" x="18" y="370" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l244" x="18" y="389" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
+<text id="l245" x="18" y="427" class="q" textLength="413.1">refund was interrupted, and may have run already:</text>
+<text id="l246" x="18" y="446" textLength="92.7">  order: 42</text>
+<text id="l247" x="18" y="465" textLength="118.0">  amount: 19.9</text>
+<text id="l248" x="18" y="484" class="q" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
+<text id="l249" x="18" y="503" class="q" textLength="244.5">What was the result? Refunded</text>
+<text id="l250" x="18" y="66" class="c" textLength="177.0">$ nano agentcrux.toml</text>
+<text id="l251" x="18" y="85" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l252" x="18" y="104" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l253" x="18" y="123" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l254" x="18" y="161" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l255" x="18" y="180" class="d" textLength="101.2">[find_order]</text>
+<text id="l256" x="18" y="218" textLength="236.0">support wants to run refund:</text>
+<text id="l257" x="18" y="237" textLength="92.7">  order: 42</text>
+<text id="l258" x="18" y="256" textLength="118.0">  amount: 19.9</text>
+<text id="l259" x="18" y="275" class="q" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l260" x="18" y="294" class="d" textLength="67.4">[refund]</text>
+<text id="l261" x="18" y="313" textLength="75.9">Paying...</text>
+<text id="l262" x="18" y="332" class="k" textLength="75.9">Killed: 9</text>
+<text id="l263" x="18" y="351" class="c" textLength="126.4">$ agentcrux run</text>
+<text id="l264" x="18" y="370" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
+<text id="l265" x="18" y="408" class="q" textLength="413.1">refund was interrupted, and may have run already:</text>
+<text id="l266" x="18" y="427" textLength="92.7">  order: 42</text>
+<text id="l267" x="18" y="446" textLength="118.0">  amount: 19.9</text>
+<text id="l268" x="18" y="465" class="q" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
+<text id="l269" x="18" y="484" class="q" textLength="244.5">What was the result? Refunded</text>
+<text id="l270" x="18" y="66" class="f" textLength="396.2">You: Order 42 arrived broken. Please refund it.</text>
+<text id="l271" x="18" y="85" class="d f" textLength="101.2">[find_order]</text>
+<text id="l272" x="18" y="123" class="f" textLength="236.0">support wants to run refund:</text>
+<text id="l273" x="18" y="142" class="f" textLength="92.7">  order: 42</text>
+<text id="l274" x="18" y="161" class="f" textLength="118.0">  amount: 19.9</text>
+<text id="l275" x="18" y="180" class="q f" textLength="261.3">Run it? [y]es, [n]o, [l]ater: y</text>
+<text id="l276" x="18" y="218" class="f" textLength="75.9">Paying...</text>
+<text id="l277" x="18" y="237" class="k f" textLength="75.9">Killed: 9</text>
+<text id="l278" x="18" y="256" class="c f" textLength="126.4">$ agentcrux run</text>
+<text id="l279" x="18" y="275" class="f" textLength="607.0">Going on with support-5a8613: Order 42 arrived broken. Please refund it.</text>
+<text id="l280" x="18" y="199" class="d f" textLength="67.4">[refund]</text>
+<text id="l281" x="18" y="313" class="q f" textLength="413.1">refund was interrupted, and may have run already:</text>
+<text id="l282" x="18" y="332" class="f" textLength="92.7">  order: 42</text>
+<text id="l283" x="18" y="370" class="q f" textLength="472.1">Did it? [y]es, [n]o, run it again, [s]kip it, [l]ater: y</text>
+<text id="l284" x="18" y="389" class="q f" textLength="244.5">What was the result? Refunded</text>
+<text id="l285" x="18" y="427" class="f" textLength="699.7">support: That was the demo. Change `model` in agentcrux.toml to talk to a real one.</text>
+<text id="l286" x="18" y="446" class="f" textLength="345.6">support: Say what is wrong with an order.</text>
+<text id="l287" x="18" y="503" class="f" textLength="33.7">You:</text>
+<text id="l288" x="18" y="465" class="f" textLength="177.0">Press Ctrl-C to stop.</text>
+<text id="l289" x="18" y="351" class="f" textLength="118.0">  amount: 19.9</text>
 </svg>

@@ -92,7 +92,7 @@ def test_the_first_agent_is_what_the_command_makes(readme, tmp_path, monkeypatch
     config, tools, tests = (
         read(tmp_path / "support" / name) for name in ("agentcrux.toml", "tools.py", "tests.toml")
     )
-    assert blocks(readme, "toml") == [config.split("\n[models.")[0], tests]
+    assert blocks(readme, "toml")[:2] == [config.split("\n[models.")[0], tests]
     assert blocks(readme, "python")[0] == tools
 
 
