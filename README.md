@@ -12,9 +12,9 @@ allowed, and after a crash they don't quietly do things twice.
 
 *A real recording. You can [do the same](#start-here) in a few minutes, without an account or a key.*
 
-agentcrux is a Python package. You describe an agent in a small file, and write what it can do as normal
-Python functions. It runs on your own computer, with Claude, OpenAI, Gemini, Amazon Bedrock or a free local
-model.
+agentcrux is a Python framework for agents that do real work, such as paying, sending or deleting, while you
+stay in control. You describe the agent and your rules in one file, and write what it can do as normal Python
+functions. It runs on your own computer, with Claude, OpenAI, Gemini, Amazon Bedrock or a free local model.
 
 | You decide | How |
 | --- | --- |

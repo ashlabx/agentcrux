@@ -338,8 +338,10 @@ def test_the_samples():
 @pytest.mark.parametrize("folder", [".", ".."])
 def test_the_readme(folder):
     page = Path(__file__).parent.parent.joinpath(folder, "README.md").read_text(encoding="utf-8")
-    config, tests = re.findall(r"^```toml\n(.*?)^```", page, re.M | re.S)
+    config, tests, other = re.findall(r"^```toml\n(.*?)^```", page, re.M | re.S)
     AppConfig(**tomllib.loads(config))
+    other = AppConfig(**tomllib.loads(config.replace('model = "demo"', 'model = "other"') + other))
+    assert other.models["other"].pricing
     TestsConfig(**tomllib.loads(tests))
 
 
