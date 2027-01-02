@@ -227,7 +227,8 @@ If the model asks for `~/.ssh/id_rsa`, the tool fails, and the model is told why
 - **`@locked` comes right above the function,** below `@tool`.
 - **Plain values only:** texts, numbers, lists and the like go in. A text comes out, and anything else
   becomes JSON.
-- **Not possible:** async functions, SQLite, and deleting a whole folder with `shutil.rmtree`.
+- **Not possible:** async functions, SQLite, and deleting a whole folder with `shutil.rmtree`. On
+  Windows, also time zones by name, such as `ZoneInfo("Europe/Paris")`.
 - **It doesn't replace approval.** Within `writes` it can still overwrite and delete, so use
   `needs_approval=True` if that matters.
 

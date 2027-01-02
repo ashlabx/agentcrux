@@ -33,9 +33,9 @@ WRITING = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 FINE = {
     "import", "compile", "exec", "marshal.loads", "marshal.load", "code.__new__", "builtins.id",
     "object.__getattr__", "sys._getframe", "sys._getframemodulename", "time.sleep", "glob.glob",
-    "glob.glob/2", "pathlib.Path.glob", "pathlib.Path.rglob", "os.walk", "shutil.copyfile",
-    "shutil.copymode", "shutil.copystat", "shutil.copytree", "shutil.move", "tempfile.mkstemp",
-    "tempfile.mkdtemp",
+    "glob.glob/2", "pathlib.Path.glob", "pathlib.Path.rglob", "pathlib.Path.walk", "os.walk",
+    "shutil.copyfile", "shutil.copymode", "shutil.copystat", "shutil.copytree", "shutil.move",
+    "tempfile.mkstemp", "tempfile.mkdtemp",
 }
 # How many paths come first, and which arguments would name them relative to an open folder.
 CHANGES = {
@@ -61,6 +61,9 @@ def hook(event, args, reads=(*job["reads"], *job["writes"], *job["python"]),
         check("." if args[0] is None else args[0], reads, "look into")
     elif event in ("os.listxattr", "os.getxattr"):  # copying a file does this on Linux
         check(args[0], reads, "read")
+    elif event == "_winapi.CopyFile2":  # and this on Windows
+        check(args[0], reads, "read")
+        check(args[1], writes, "change")
     elif event in CHANGES:
         count, relative = CHANGES[event]
         if any(args[i] != -1 for i in relative):
@@ -68,8 +71,8 @@ def hook(event, args, reads=(*job["reads"], *job["writes"], *job["python"]),
         for path in args[:count]:
             check(path, writes, "change")
     elif event in ("object.__setattr__", "object.__delattr__"):
-        if args[1] in ("__code__", "__defaults__", "__kwdefaults__"):  # such as those of this hook
-            raise PermissionError("this tool is locked: it can't change functions")
+        if any(args[0] is one for one in (hook, check, refuse, open_whole)):
+            raise PermissionError("this tool is locked: it can't change the lock")
     elif event not in FINE:
         raise PermissionError(f"this tool is locked: it can't use {event}")
 

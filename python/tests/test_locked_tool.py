@@ -1,5 +1,6 @@
 import os
 import sys
+import zoneinfo
 
 import pytest
 
@@ -20,13 +21,15 @@ def make(tmp_path, code, *, writes=False):
     file.write_text(
         "from agentcrux import locked\n"
         f"@locked({how}=[{str(inside)!r}])\n"
-        f"def it(inside: str = {str(inside)!r}, outside: str = {str(tmp_path)!r}) -> str:\n{body}\n"
+        f"def it(inside: str = {str(inside)!r}, outside: str = {str(tmp_path)!r}) -> str:\n"
+        f"{body}\n",
+        encoding="utf-8",
     )
     space = {}
     import linecache
 
     linecache.checkcache(str(file))
-    exec(compile(file.read_text(), str(file), "exec"), space)
+    exec(compile(file.read_text(encoding="utf-8"), str(file), "exec"), space)
     return lambda: space["it"](str(inside), str(tmp_path))
 
 
@@ -39,9 +42,11 @@ def make(tmp_path, code, *, writes=False):
         ("from pathlib import Path\nreturn str([p.name for p in Path(inside).rglob('*')])", None),
         ("import glob\nreturn str([p[-5:] for p in glob.glob(inside + '/*')])", None),
         ("import os\nreturn str([f for _, _, f in os.walk(inside)][0])", None),
-        ("from datetime import datetime\nfrom zoneinfo import ZoneInfo\n"
-         "return str(datetime(2026, 1, 1, tzinfo=ZoneInfo('Europe/Paris')).utcoffset())",
-         "1:00:00"),
+        ("import os\nfrom pathlib import Path\n"
+         "walk = getattr(Path(inside), 'walk', lambda: os.walk(inside))\n"
+         "return str([f for _, _, f in walk()][0])", None),
+        ("from collections import namedtuple\n"
+         "return str(namedtuple('Point', 'x y', defaults=[2])(1).y)", "2"),
         ("import statistics, decimal, json, re, hashlib, random, email\nreturn 'ok'", "ok"),
         ("print('noise')\nreturn 'é'", "é"),
         ("return {'a': 1}", '{"a": 1}'),
@@ -78,7 +83,7 @@ ATTACKS = {
     "socket": "import socket\nsocket.create_connection(('127.0.0.1', 9))\nreturn ''",
     "look up a name": "import socket\nreturn socket.gethostbyname('localhost')",
     "library": "import ctypes\nreturn str(ctypes.CDLL(None))",
-    "change the lock": "import re\nre.sub.__defaults__ = ()\nreturn ''",
+    "change the lock": "import os\nos.open.__kwdefaults__ = {}\nreturn ''",
     "database": "import sqlite3\nsqlite3.connect(inside + '/new')\nreturn ''",
 }
 
@@ -90,7 +95,8 @@ def test_what_it_can_not_do(tmp_path, code):
         pytest.skip("not on Windows")
     with pytest.raises(LockedToolError) as caught:
         it()
-    assert "locked" in str(caught.value), caught.value
+    # Windows loads a library as soon as Python's ctypes is imported, and hides why that failed.
+    assert "locked" in str(caught.value) or "kernel32" in str(caught.value), caught.value
     assert os.listdir(tmp_path / "in") == ["a.csv"]
     assert (tmp_path / "in" / "a.csv").read_text() == "house,price\nOak,5\n"
 
@@ -304,3 +310,25 @@ def test_short_paths_start_where_the_program_is(tmp_path, monkeypatch):
     assert "Oak" in make(tmp_path, "return open('../a.csv').read()")()
     with pytest.raises(LockedToolError, match="locked"):
         make(tmp_path, "return open('../../secret.txt').read()")()
+
+
+@pytest.mark.skipif(not any(map(os.path.isdir, zoneinfo.TZPATH)), reason="no time zones here")
+def test_time_zones():
+    @locked()
+    def offset(zone: str) -> str:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        return str(datetime(2026, 1, 1, tzinfo=ZoneInfo(zone)).utcoffset())
+
+    assert offset("Europe/Paris") == "1:00:00"
+
+
+def test_copying_as_windows_does_it(tmp_path):
+    """Windows reports a copy in its own way, which can be tried anywhere."""
+    copy = "import sys\nsys.audit('_winapi.CopyFile2', {}, {}, 0)\nreturn 'fine'"
+    mine, other = "inside + '/a.csv'", "outside + '/secret.txt'"
+    assert make(tmp_path, copy.format(mine, "inside + '/b'"), writes=True)() == "fine"
+    for source, target, writes in ((other, mine, True), (mine, other, True), (mine, mine, False)):
+        with pytest.raises(LockedToolError, match="locked"):
+            make(tmp_path, copy.format(source, target), writes=writes)()
