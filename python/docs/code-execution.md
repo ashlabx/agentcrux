@@ -43,6 +43,7 @@ Set these in `CodeExecutionLayerConfig`, apart from `files`.
 - **Privacy:** what the code prints from your files is sent to the model.
 - **Without a model:** `code.run("print(6 * 7)")` gives a `CodeResult` with `output`, `exit_code`,
   `stopped` and `files`.
+- **Your own functions** don't need Docker. [Lock them in](tools.md#locking-a-tool-in) instead.
 - **Python only,** and there is no way to run it without Docker.
 
 Example: [`run_code.py`](../examples/run_code.py).

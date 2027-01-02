@@ -57,6 +57,10 @@ class ToolBlocked(AgentCruxError):
     """Raise this in a `before` hook to stop a tool call. The model sees the reason."""
 
 
+class LockedToolError(AgentCruxError):
+    """A locked tool failed, or tried something that it isn't allowed to do."""
+
+
 class ToolConnectionError(AgentCruxError):
     """An MCP server or a remote agent couldn't be reached, or the connection was lost."""
 

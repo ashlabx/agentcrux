@@ -180,6 +180,59 @@ If the agent is one step among others, see [workflows](workflows.md).
 
 Example: [`survive_a_crash.py`](../examples/survive_a_crash.py).
 
+## Locking a tool in
+
+The model chooses the arguments of a tool, so a tool that opens files may be asked to open the wrong
+ones. `@locked` gives it only the folders that you name:
+
+```python
+from agentcrux import locked, tool
+
+
+@tool(repeatable=True)
+@locked(reads=["~/invoices"])
+def read_invoice(path: str) -> str:
+    """Read an invoice.
+
+    Args:
+        path: The whole path of the file.
+    """
+    with open(path) as file:
+        return file.read()
+```
+
+If the model asks for `~/.ssh/id_rsa`, the tool fails, and the model is told why.
+
+| | A locked tool |
+| --- | --- |
+| Files | reads those in `reads`, and also changes those in `writes` |
+| Internet and other programs | none |
+| Your environment variables | none, so no keys |
+| Time | 60 seconds, set with `timeout` |
+
+**How strong is it?**
+
+- **On a Mac,** the system enforces it, unless your program already runs in a sandbox itself.
+- **On Linux and Windows,** only Python does. That stops mistakes and wrong arguments, but not code
+  that is written to break out.
+- **For code that you don't trust,** such as what a model wrote, use
+  [code execution](code-execution.md) in Docker.
+- **Everywhere,** it can still find out whether a file exists, and how big it is.
+
+**What to know when you write one**
+
+- **It runs on its own,** in a new Python program for each call, which takes about a tenth of a second
+  or more. Import what you need inside the function, only from the standard library. If something is
+  missing, you get a `ConfigError` right away.
+- **`@locked` comes right above the function,** below `@tool`.
+- **Plain values only:** texts, numbers, lists and the like go in. A text comes out, and anything else
+  becomes JSON.
+- **Not possible:** async functions, SQLite, and deleting a whole folder with `shutil.rmtree`.
+- **It doesn't replace approval.** Within `writes` it can still overwrite and delete, so use
+  `needs_approval=True` if that matters.
+
+Example: [`locked_tool.py`](../examples/locked_tool.py).
+
 ## Showing progress
 
 `stream_tools()` and `astream_tools()` take the same arguments, and yield events as they happen:
